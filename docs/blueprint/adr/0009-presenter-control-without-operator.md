@@ -1,6 +1,6 @@
 # 0009. Presenter control without a required operator
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 The first requirements document required an operator to approve live AI suggestions.

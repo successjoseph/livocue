@@ -1,6 +1,6 @@
 # 0001. One workflow: Prepare, Review, Present
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 The first requirements document defined Church Mode and General Presentation Mode, with live AI suggestions that an operator approved before they reached the screen.

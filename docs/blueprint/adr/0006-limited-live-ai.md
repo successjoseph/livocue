@@ -1,6 +1,6 @@
 # 0006. Live AI limited to uncertain cases
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Calling a large model for every sentence costs too much and adds delay.

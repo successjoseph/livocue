@@ -43,3 +43,7 @@ Phase 0: planning and documentation. No application code yet.
 | `tests/` | Automated tests |
 
 Read the relevant file in `docs/` before making a non-trivial change. Start with [docs/README.md](docs/README.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

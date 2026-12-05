@@ -1,6 +1,6 @@
 # 0002. Dedicated presentation window
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Presenters use many platforms. Integrating with each presentation or meeting tool needs deep permissions, and the set of platforms is open ended.

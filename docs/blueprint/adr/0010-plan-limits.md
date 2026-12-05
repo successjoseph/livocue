@@ -1,6 +1,6 @@
 # 0010. Plan limits
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Presentations need several imported files, and storage has a cost.

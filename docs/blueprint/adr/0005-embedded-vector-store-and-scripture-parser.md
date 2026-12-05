@@ -1,6 +1,6 @@
 # 0005. Embedded vector store and scripture parser for live matching
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Live matching has to be fast and cheap. Sending every sentence to a large AI model is slow and costly.

@@ -1,6 +1,6 @@
 # 0004. Main and auxiliary slides
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Imported documents cannot be shown as they are. Speakers also refer to scripture and quotations outside the planned order.

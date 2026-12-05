@@ -8,7 +8,7 @@
 - [x] PRD and FRD version 1.2 written
 - [x] Repository created
 - [x] Blueprint, decision records, glossary, roadmap and threat model drafted
-- [ ] Team lead confirms the decision records
+- [x] Team lead confirms the decision records
 - [ ] Researcher delivers findings: existing tools, gap, sources
 - [ ] Project board set up
 - [ ] Design starts: dashboard, review editor, presenter view, presentation window

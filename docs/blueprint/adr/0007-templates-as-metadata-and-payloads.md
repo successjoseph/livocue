@@ -1,6 +1,6 @@
 # 0007. Templates as metadata with structured slide payloads
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Asking the AI to design every slide is slow and gives inconsistent results. A single layout would make every slide look the same.

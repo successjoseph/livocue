@@ -1,6 +1,6 @@
 # 0008. No live generated content except scripture
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Detecting quotations in live speech needs a model to read every sentence. That is too costly. Generating slide content live also risks showing something that was never reviewed.

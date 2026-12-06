@@ -51,7 +51,9 @@ class AutoSession implements Engine {
   private async use(kind: "cloud" | "browser") {
     this.current?.stop();
     this.kind = kind;
+    let blocked = false;
     const forward = (e: SpeechEvent) => {
+      if (e.kind === "error" && (e.error === "not-allowed" || e.error === "no-microphone")) blocked = true;
       if (e.kind === "error" && e.error === "cloud-failed") {
         if (this.wanted && this.kind === "cloud") {
           this.emit({ kind: "note", text: "Cloud engine unavailable. Switching to on-device recognition." });
@@ -68,7 +70,7 @@ class AutoSession implements Engine {
         ? new CloudSession(this.opts, forward)
         : new SpeechSession({ ...this.opts, onDevice: true }, forward);
     await this.current.start();
-    this.emit({ kind: "note", text: kind === "cloud" ? "Using the cloud engine." : "Using on-device recognition." });
+    if (!blocked) this.emit({ kind: "note", text: kind === "cloud" ? "Using the cloud engine." : "Using on-device recognition." });
   }
 }
 

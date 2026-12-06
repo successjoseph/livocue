@@ -3,8 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { SlideView } from "../components/SlideView";
 import { Button } from "../components/ui";
+import { aiAvailable, aiMatch, aiSummarize } from "../lib/ai";
 import { openDisplayChannel } from "../lib/channel";
 import { mmss } from "../lib/format";
+import { Matcher, type Decision } from "../lib/matcher";
+import { fillVerse } from "../lib/prepare";
+import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
+import type { SpeechEvent } from "../lib/speech";
+import { createSpeech } from "../lib/speechEngine";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
 import { useMicrophone } from "../lib/useMicrophone";
@@ -17,10 +23,7 @@ interface ScriptEvent {
   slideId?: string;
 }
 
-/**
- * Stand-in for live transcription and matching: turns the deck into a timed script.
- * The real speech-to-text and matcher replace this and feed the same state.
- */
+/** Sample mode: turns the deck into a timed script, for demos without a microphone. */
 function buildScript(deck: Presentation): ScriptEvent[] {
   const mains = deck.slides.filter((s) => s.kind === "main");
   const aux = deck.slides.find((s) => s.kind === "aux");
@@ -39,6 +42,21 @@ function buildScript(deck: Presentation): ScriptEvent[] {
   return events;
 }
 
+/** Names and terms from the deck, to help the speech engine with words it would otherwise miss. */
+function deckVocabulary(deck: Presentation): string[] {
+  const found = new Map<string, number>();
+  const add = (w: string) => found.set(w, (found.get(w) ?? 0) + 1);
+  for (const s of deck.slides) {
+    const ref = s.reference ? parseSlideReference(s.reference) : null;
+    if (ref) add(ref.book.replace(/^\d\s/, ""));
+    for (const text of [s.heading, s.text, s.eyebrow, s.author, ...(s.items ?? []), ...(s.cues ?? [])]) {
+      for (const w of (text ?? "").match(/\b[A-Z][a-zA-Z'-]{3,}\b/g) ?? []) add(w);
+    }
+  }
+  for (const w of deck.presenter.split(/\s+/)) if (w.length > 2) add(w);
+  return [...found.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([w]) => w);
+}
+
 const label = (deck: Presentation, s: Slide) => {
   if (s.kind === "aux") return s.layout === "scripture" ? `Scripture · ${s.reference}` : `Quote${s.author ? ` · ${s.author}` : ""}`;
   const mains = deck.slides.filter((x) => x.kind === "main");
@@ -47,17 +65,36 @@ const label = (deck: Presentation, s: Slide) => {
 
 export function Presenter() {
   const { id = "" } = useParams();
-  const { presentations, settings, addSession } = useStore();
+  const { presentations, settings, addSession, user } = useStore();
   const deck = presentations.find((p) => p.id === id);
+  // Scripture slides saved before the Bible library existed get their verse text now, in memory only.
+  const [filled, setFilled] = useState<Slide[] | null>(null);
+  useEffect(() => {
+    if (!deck?.slides.some((s) => s.verseMissing)) {
+      setFilled(null);
+      return;
+    }
+    let dead = false;
+    void (async () => {
+      const copy = deck.slides.map((s) => ({ ...s }));
+      for (const s of copy) if (s.verseMissing) await fillVerse(s);
+      if (!dead) setFilled(copy);
+    })();
+    return () => {
+      dead = true;
+    };
+  }, [deck]);
   if (!deck) return <Navigate to="/presentations" replace />;
-  return <Live key={deck.id} deck={deck} settings={settings} addSession={addSession} />;
+  const shownDeck = filled ? { ...deck, slides: filled } : deck;
+  return <Live key={deck.id} deck={shownDeck} settings={settings} addSession={addSession} demo={Boolean(user?.demo)} />;
 }
 
-function Live({ deck, settings, addSession }: { deck: Presentation; settings: ReturnType<typeof useStore>["settings"]; addSession: ReturnType<typeof useStore>["addSession"] }) {
+function Live({ deck, settings, addSession, demo }: { deck: Presentation; settings: ReturnType<typeof useStore>["settings"]; addSession: ReturnType<typeof useStore>["addSession"]; demo: boolean }) {
   const navigate = useNavigate();
-  const mains = useMemo(() => deck.slides.filter((s) => s.kind === "main"), [deck]);
-  const auxes = useMemo(() => deck.slides.filter((s) => s.kind === "aux"), [deck]);
-  const script = useMemo(() => buildScript(deck), [deck]);
+  const mains = useMemo(() => deck.slides.filter((s) => s.kind === "main"), [deck.slides]);
+  const auxes = useMemo(() => deck.slides.filter((s) => s.kind === "aux"), [deck.slides]);
+  const script = useMemo(() => buildScript(deck), [deck.slides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const matcher = useMemo(() => new Matcher(deck.slides), [deck.slides]);
   const mic = useMicrophone(settings.microphoneId);
 
   const [sec, setSec] = useState(0);
@@ -68,7 +105,12 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
   const [auto, setAuto] = useState(true);
   const [blank, setBlank] = useState(false);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
+  const [interim, setInterim] = useState("");
   const [note, setNote] = useState("");
+  const [source, setSource] = useState<"live" | "sample">("live");
+  const [engine, setEngine] = useState("Starting");
+  const [problem, setProblem] = useState("");
+  const [saving, setSaving] = useState(false);
   const shown = useRef(new Set<string>([mains[0]?.id ?? ""]));
 
   const current = aux ?? mains[mainIdx] ?? mains[0]!;
@@ -76,6 +118,11 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
   const channel = useRef<ReturnType<typeof openDisplayChannel> | null>(null);
   const stateRef = useRef({ slide: current, blank });
   stateRef.current = { slide: current, blank };
+
+  // Latest values for code that runs outside a render (speech callbacks).
+  const live = useRef({ sec, mainIdx, auto, pauseLeft });
+  live.current = { sec, mainIdx, auto, pauseLeft };
+  const lastAi = useRef(0);
 
   const publish = useCallback(() => {
     channel.current?.send({ slide: stateRef.current.slide, theme: deck.theme, visuals: deck.visuals, blank: stateRef.current.blank });
@@ -99,7 +146,119 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
     return () => clearInterval(t);
   }, []);
 
-  // Each second: run the script, count down the auxiliary return and the manual pause.
+  const showMain = useCallback(
+    (index: number, why: string) => {
+      const target = mains[index];
+      if (!target) return;
+      shown.current.add(target.id);
+      setMainIdx(index);
+      setAux(null);
+      setAuxLeft(0);
+      matcher.noteMove(Date.now());
+      setNote(`${why} · ${target.source ?? deck.files[0] ?? "your notes"}`);
+    },
+    [mains, matcher, deck.files],
+  );
+
+  const showAux = useCallback(
+    (target: Slide, why: string) => {
+      shown.current.add(target.id);
+      setAux(target);
+      setAuxLeft(10);
+      setNote(`${why} · ${target.source ?? "Bible library"}`);
+    },
+    [],
+  );
+
+  /** Speech has been understood. Decide what it means for the screen. */
+  const onSpeech = useCallback(
+    (e: SpeechEvent) => {
+      if (e.kind === "interim") return setInterim(e.text);
+      if (e.kind === "note") {
+        if (/cloud engine\./i.test(e.text) && /^Using/.test(e.text)) setEngine("Cloud");
+        else if (/^Using on-device/.test(e.text)) setEngine("On-device");
+        return;
+      }
+      if (e.kind === "start") return setProblem("");
+      if (e.kind === "error") {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") setProblem("The microphone is blocked. Allow it in the browser, or switch to Sample.");
+        else if (e.error === "language-not-supported") setProblem("This browser can't recognise speech offline for this language.");
+        return;
+      }
+      if (e.kind !== "final" || !e.text) return;
+
+      setInterim("");
+      const { sec: t, mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
+      const canMove = follow && paused === 0;
+      const d: Decision = matcher.push(e.text, Date.now(), idx, { whenNothingMatches: settings.whenNothingMatches });
+      let slideLabel: string | undefined;
+      let quote = false;
+
+      if (canMove && d.type === "main") {
+        slideLabel = label(deck, mains[d.index]!);
+        showMain(d.index, d.why);
+      } else if (canMove && d.type === "aux") {
+        const target = deck.slides.find((s) => s.id === d.slideId);
+        if (target) {
+          slideLabel = label(deck, target);
+          quote = target.layout === "quote";
+          showAux(target, d.why);
+        }
+      } else if (canMove && d.type === "reference") {
+        showReference(d.ref);
+        slideLabel = `Scripture · ${formatRef(d.ref)}`;
+      } else if (canMove && d.type === "offscript") {
+        slideLabel = label(deck, mains[0]!);
+        showMain(0, "Off script, back to the title");
+      } else if (canMove && d.type === "unclear") {
+        void askAi(d.candidates);
+      }
+      setLines((l) => [...l, { t: mmss(t), text: e.text, quote, slideLabel }]);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matcher, deck, mains, settings.whenNothingMatches, showMain, showAux],
+  );
+
+  /** A verse the speaker named that is not in the deck: look it up in the Bible library. */
+  function showReference(ref: Ref) {
+    const slide: Slide = { id: `ref-${formatRef(ref)}`, kind: "aux", layout: "scripture", variant: "left", heading: "", reference: formatRef(ref), verseMissing: true };
+    void fillVerse(slide).then(() => showAux(slide, `Verse named aloud`));
+  }
+
+  /** The matcher could not decide between slides. Ask the AI, at most once every 15 seconds. */
+  async function askAi(candidates: string[]) {
+    if (demo || !aiAvailable() || Date.now() - lastAi.current < 15_000) return;
+    lastAi.current = Date.now();
+    const options = candidates.map((id) => matcher.describe(id)).filter((c): c is NonNullable<typeof c> => c !== null);
+    const here = mains[live.current.mainIdx];
+    if (!here || options.length < 2) return;
+    try {
+      const r = await aiMatch({ recent: matcher.recent(), currentId: here.id, candidates: options });
+      const { auto: follow, pauseLeft: paused } = live.current;
+      const index = r.slideId ? mains.findIndex((s) => s.id === r.slideId) : -1;
+      if (index >= 0 && r.confidence >= 0.7 && follow && paused === 0) showMain(index, "AI chose this slide");
+    } catch {
+      /* The matcher stays where it is. */
+    }
+  }
+
+  // Live speech.
+  // Keyed on the words themselves so the speech engine is never restarted by a re-render.
+  const vocabKey = useMemo(() => deckVocabulary(deck).join("|"), [deck.slides, deck.presenter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const speechRef = useRef(onSpeech);
+  speechRef.current = onSpeech;
+  useEffect(() => {
+    if (source !== "live") {
+      setEngine("Sample");
+      return;
+    }
+    setEngine("Starting");
+    const speech = createSpeech("auto", { lang: "en-NG", onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
+    void speech.start();
+    return () => speech.stop();
+  }, [source, vocabKey]);
+
+  // Each second: count down the auxiliary return and the manual pause, and run the sample script.
   useEffect(() => {
     if (sec === 0) return;
     if (pauseLeft > 0) setPauseLeft((p) => p - 1);
@@ -109,37 +268,33 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
         setAuxLeft(0);
       } else setAuxLeft((l) => l - 1);
     }
+    if (source !== "sample") return;
     const ev = script.find((e) => e.at === sec);
     if (!ev) return;
     const target = ev.slideId ? deck.slides.find((s) => s.id === ev.slideId) : undefined;
     const follows = auto && pauseLeft === 0 && target;
     setLines((l) => [...l, { t: mmss(sec), text: ev.text, quote: ev.quote, slideLabel: follows ? label(deck, target) : undefined }]);
     if (!follows) return;
-    shown.current.add(target.id);
-    if (target.kind === "aux") {
-      setAux(target);
-      setAuxLeft(10);
-    } else {
-      setMainIdx(mains.indexOf(target));
-      setAux(null);
-      setAuxLeft(0);
-    }
-    setNote(`Matched “${ev.text.replace(/[“”]/g, "").slice(0, 28)}” · ${target.source ?? deck.files[0] ?? "your notes"}`);
+    if (target.kind === "aux") showAux(target, `Matched “${ev.text.replace(/[“”]/g, "").slice(0, 28)}”`);
+    else showMain(mains.indexOf(target), `Matched “${ev.text.replace(/[“”]/g, "").slice(0, 28)}”`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sec]);
 
   const manual = useCallback((to: number) => {
-    setMainIdx(Math.max(0, Math.min(mains.length - 1, to)));
+    const index = Math.max(0, Math.min(mains.length - 1, to));
+    setMainIdx(index);
     setAux(null);
     setAuxLeft(0);
     setPauseLeft(settings.pauseAfterManualSeconds);
-    const s = mains[Math.max(0, Math.min(mains.length - 1, to))];
+    matcher.noteMove(Date.now());
+    const s = mains[index];
     if (s) shown.current.add(s.id);
-  }, [mains, settings.pauseAfterManualSeconds]);
+  }, [mains, matcher, settings.pauseAfterManualSeconds]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); manual(mainIdx + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); manual(mainIdx - 1); }
       else if (e.key.toLowerCase() === "b") setBlank((b) => !b);
@@ -148,20 +303,35 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
     return () => window.removeEventListener("keydown", onKey);
   }, [manual, mainIdx]);
 
-  function end() {
+  async function end() {
+    setSaving(true);
+    const minutes = Math.max(1, Math.round(sec / 60));
     const quotes = [...shown.current].filter((id) => auxes.find((a) => a.id === id && a.layout === "quote")).length;
+    let summary = `You presented “${deck.title}” for ${minutes} min and showed ${shown.current.size} slides.`;
+    let topics = mains.slice(1, -1).map((s) => s.heading).slice(0, 6);
+    let actionItems: string[] = [];
+    if (!demo && aiAvailable() && lines.length >= 4) {
+      try {
+        const r = await aiSummarize({ title: deck.title, transcript: lines.map((l) => `[${l.t}] ${l.text}`).join("\n") });
+        if (r.summary) summary = r.summary;
+        if (r.topics.length) topics = r.topics;
+        actionItems = r.actionItems;
+      } catch {
+        /* Keep the plain summary. */
+      }
+    }
     const record = {
       id: `ses${Date.now().toString(36)}`,
       presentationId: deck.id,
       title: deck.title,
       category: deck.category,
       date: Date.now(),
-      minutes: Math.max(1, Math.round(sec / 60)),
+      minutes,
       slidesShown: shown.current.size,
       quotesDisplayed: quotes,
-      summary: `You presented “${deck.title}” for ${Math.max(1, Math.round(sec / 60))} min and showed ${shown.current.size} slides.`,
-      topics: mains.slice(1, -1).map((s) => s.heading).slice(0, 6),
-      actionItems: [],
+      summary,
+      topics,
+      actionItems,
       transcript: lines,
     };
     addSession(record);
@@ -179,6 +349,7 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
           <span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}
           <span className="flex h-3.5 items-end gap-0.5" aria-hidden>{bars.map((h, i) => <span key={i} className="w-0.5 rounded bg-ok" style={{ height: `${h * 100}%` }} />)}</span>
         </span>
+        <span className="text-muted">Speech: {engine}</span>
         <span className="font-medium">{deck.title}</span>
         <div className="ml-auto flex items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-muted">
@@ -189,7 +360,7 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
           <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", "popup,width=1280,height=720")}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
-          <Button size="sm" variant="danger" onClick={end}><Square className="size-3 fill-current" aria-hidden />End</Button>
+          <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
       </header>
 
@@ -205,6 +376,7 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
             </div>
           </div>
           <p className="mt-3 min-h-4 text-xs text-muted">{note && <><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</>}</p>
+          {problem && <p role="alert" className="mt-1 text-xs text-warn">{problem}</p>}
         </section>
 
         <aside className="flex min-h-0 flex-col gap-4">
@@ -214,7 +386,14 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
           </div>
           <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface p-4">
             <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
-              <span>Live transcript</span><span className="rounded-full border border-line px-2 py-0.5 normal-case tracking-normal text-faint">Sample</span>
+              <span>Live transcript</span>
+              <span className="flex rounded-full border border-line p-0.5 normal-case tracking-normal" role="radiogroup" aria-label="Transcript source">
+                {(["live", "sample"] as const).map((v) => (
+                  <button key={v} role="radio" aria-checked={source === v} onClick={() => setSource(v)} className={`rounded-full px-2 py-0.5 text-[11px] ${source === v ? "bg-surface-2 text-ink" : "text-faint hover:text-ink"}`}>
+                    {v === "live" ? "Live" : "Sample"}
+                  </button>
+                ))}
+              </span>
             </div>
             <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto text-[13px]" aria-live="polite">
               {lines.map((l, i) => (
@@ -223,6 +402,7 @@ function Live({ deck, settings, addSession }: { deck: Presentation; settings: Re
                   <span>{l.text}{l.slideLabel && <span className="mt-1 block text-[11px] text-accent">{l.slideLabel}</span>}</span>
                 </li>
               ))}
+              {interim && <li className="pl-9 text-muted">{interim}</li>}
               <li className="flex items-center gap-2 text-xs text-faint"><span className="size-1.5 rounded-full bg-bad" aria-hidden />Listening…</li>
             </ol>
           </div>

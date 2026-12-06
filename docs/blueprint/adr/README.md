@@ -21,6 +21,7 @@ Every record carries a status: **Accepted**, or **Superseded** once a later reco
 | [0013](0013-speech-engines-and-offline-fallback.md) | Speech engines and offline fallback | Accepted |
 | [0014](0014-ai-preparation-on-the-server-with-groq.md) | AI preparation on the server with Groq | Accepted |
 | [0015](0015-on-device-matcher-and-scripture-parser.md) | On-device matcher and scripture parser | Accepted |
+| [0016](0016-follow-the-speaker-along-the-script.md) | Follow the speaker along the script | Accepted |
 
 ## Template
 

@@ -103,10 +103,10 @@ export function prepareDeck(input: PrepareInput): Presentation {
     const lines = p.split("\n").map((l) => l.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
     const source = input.files[0];
     if (lines.length >= 3 && lines.every((l) => l.length < 70)) {
-      slides.push({ id: sid(), kind: "main", layout: "list", variant: "left", heading: `Point ${i + 1}`, items: lines.slice(0, 4), source });
+      slides.push({ id: sid(), kind: "main", layout: "list", variant: "left", heading: `Point ${i + 1}`, items: lines.slice(0, 4), source, notes: p });
     } else {
       const [first, ...rest] = p.split(/(?<=[.!?])\s+/);
-      slides.push({ id: sid(), kind: "main", layout: "statement", variant: "left", heading: shorten(first, 8), text: rest.join(" ") || undefined, source });
+      slides.push({ id: sid(), kind: "main", layout: "statement", variant: "left", heading: shorten(first, 8), text: rest.join(" ") || undefined, source, notes: p });
     }
   });
 

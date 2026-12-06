@@ -119,6 +119,7 @@ export function NewPresentation() {
     const timer = setInterval(() => setProgress((p) => Math.min(90, p + 3)), 500);
     try {
       const deck = useAi && aiAvailable() && !user?.demo ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
+      deck.script = plain;
       savePresentation(deck);
       navigate(`/p/${deck.id}`, { replace: true });
     } catch (e) {

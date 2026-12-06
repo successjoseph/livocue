@@ -39,6 +39,8 @@ export interface Presentation {
   status: DeckStatus;
   editedAt: number;
   files: string[];
+  /** The speaker's notes as one text. The presenter view follows the speaker along it. */
+  script?: string;
   slides: Slide[];
 }
 

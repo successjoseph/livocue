@@ -2,16 +2,19 @@ import { ChevronLeft, ChevronRight, EyeOff, MonitorUp, PictureInPicture2, Quote,
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Reader } from "../components/Reader";
 import { SlideView } from "../components/SlideView";
 import { Button } from "../components/ui";
 import { aiAvailable, aiMatch, aiSummarize } from "../lib/ai";
 import { openDisplayChannel } from "../lib/channel";
+import { Follower, type FollowState } from "../lib/follow";
 import { mmss } from "../lib/format";
-import { Matcher, type Decision } from "../lib/matcher";
+import { Matcher, words as contentWords, type Decision } from "../lib/matcher";
 import { openPip, pipSupported } from "../lib/pip";
 import { fillVerse } from "../lib/prepare";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
+import { buildScript as buildDeckScript, firstTokenOfSlide } from "../lib/script";
 import { createSpeech } from "../lib/speechEngine";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
@@ -103,6 +106,14 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const auxes = useMemo(() => deck.slides.filter((s) => s.kind === "aux"), [deck.slides]);
   const script = useMemo(() => buildScript(deck), [deck.slides]); // eslint-disable-line react-hooks/exhaustive-deps
   const matcher = useMemo(() => new Matcher(deck.slides), [deck.slides]);
+  // The speaker's notes as a script, followed word by word. Decks built before this have none.
+  const model = useMemo(() => (deck.script ? buildDeckScript(deck.script, deck.slides) : null), [deck.script, deck.slides]);
+  const follower = useMemo(() => (model ? new Follower(model) : null), [model]);
+  const [follow, setFollow] = useState<FollowState | null>(null);
+  const spoken = useRef<string[]>([]);
+  const target = useRef({ index: -1, count: 0 });
+  const offSince = useRef(0);
+  const returned = useRef(false);
   const mic = useMicrophone(settings.microphoneId);
 
   const [sec, setSec] = useState(0);
@@ -113,7 +124,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const [auto, setAuto] = useState(true);
   const [blank, setBlank] = useState(false);
   const [lines, setLines] = useState<TranscriptLine[]>([]);
-  const [interim, setInterim] = useState("");
+  const [, setInterim] = useState("");
   const [note, setNote] = useState("");
   const [source, setSource] = useState<"live" | "sample">("live");
   const [engine, setEngine] = useState("Starting");
@@ -134,8 +145,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   stateRef.current = { slide: current, blank };
 
   // Latest values for code that runs outside a render (speech callbacks).
-  const live = useRef({ sec, mainIdx, auto, pauseLeft });
-  live.current = { sec, mainIdx, auto, pauseLeft };
+  const live = useRef({ sec, mainIdx, auto, pauseLeft, aux: false });
+  live.current = { sec, mainIdx, auto, pauseLeft, aux: aux !== null };
   const lastAi = useRef(0);
 
   const publish = useCallback(() => {
@@ -184,6 +195,41 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     [],
   );
 
+  /** Moves the reader and, a little ahead of the speaker, the slide. */
+  const followSpeech = useCallback(
+    (tokens: string[], final: boolean) => {
+      if (!follower) return;
+      const { mainIdx: idx, auto: on, pauseLeft: paused, aux: auxShown } = live.current;
+      const now = Date.now();
+      const st = follower.update(spoken.current.concat(tokens).slice(-14), now);
+      setFollow(st);
+      if (final) spoken.current = spoken.current.concat(tokens).slice(-40);
+      if (st.status === "off") {
+        if (!offSince.current) offSince.current = now;
+        // Off script for a while: do what the setting says. The reader keeps the last matched word.
+        if (settings.whenNothingMatches === "title" && !returned.current && now - offSince.current > 30_000 && on && paused === 0 && !auxShown) {
+          returned.current = true;
+          showMain(0, "Off script, back to the title");
+        }
+        return;
+      }
+      offSince.current = 0;
+      returned.current = false;
+      if (st.status !== "on" || !on || paused > 0 || auxShown || st.slide === idx) {
+        target.current = { index: -1, count: 0 };
+        return;
+      }
+      // Two readings in a row, so one stray word cannot change the slide.
+      target.current = target.current.index === st.slide ? { index: st.slide, count: target.current.count + 1 } : { index: st.slide, count: 1 };
+      if (target.current.count >= 2) {
+        target.current = { index: -1, count: 0 };
+        showMain(st.slide, "Following your notes");
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [follower, settings.whenNothingMatches, showMain],
+  );
+
   /** Speech has been understood. Decide what it means for the screen. */
   const onSpeech = useCallback(
     (e: SpeechEvent) => {
@@ -191,9 +237,10 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         setInterim(e.text);
         // The grey text is used too, so a slide can follow the speaker without waiting for a pause.
         const { mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
+        if (e.text) followSpeech(contentWords(e.text), false);
         if (!e.text || !follow || paused > 0) return;
         const d = matcher.push(e.text, Date.now(), idx, { interim: true });
-        if (d.type === "main") showMain(d.index, d.why);
+        if (d.type === "main" && !follower) showMain(d.index, d.why);
         else if (d.type === "aux") {
           const target = deck.slides.find((s) => s.id === d.slideId);
           if (target) showAux(target, d.why);
@@ -216,11 +263,12 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       setInterim("");
       const { sec: t, mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
       const canMove = follow && paused === 0;
+      followSpeech(contentWords(e.text), true);
       const d: Decision = matcher.push(e.text, Date.now(), idx, { whenNothingMatches: settings.whenNothingMatches });
       let slideLabel: string | undefined;
       let quote = false;
 
-      if (canMove && d.type === "main") {
+      if (canMove && d.type === "main" && !follower) {
         slideLabel = label(deck, mains[d.index]!);
         showMain(d.index, d.why);
       } else if (canMove && d.type === "aux") {
@@ -233,7 +281,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       } else if (canMove && d.type === "reference") {
         showReference(d.ref);
         slideLabel = `Scripture · ${formatRef(d.ref)}`;
-      } else if (canMove && d.type === "offscript") {
+      } else if (canMove && d.type === "offscript" && !follower) {
         slideLabel = label(deck, mains[0]!);
         showMain(0, "Off script, back to the title");
       } else if (canMove && d.type === "unclear") {
@@ -242,7 +290,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       setLines((l) => [...l, { t: mmss(t), text: e.text, quote, slideLabel }]);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matcher, deck, mains, settings.whenNothingMatches, showMain, showAux],
+    [matcher, deck, mains, settings.whenNothingMatches, showMain, showAux, follower, followSpeech],
   );
 
   /** A verse the speaker named that is not in the deck: look it up in the Bible library. */
@@ -315,7 +363,13 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     matcher.noteMove(Date.now());
     const s = mains[index];
     if (s) shown.current.add(s.id);
-  }, [mains, matcher, settings.pauseAfterManualSeconds]);
+    // The script position goes with the slide, so the reader and the speaker stay together.
+    if (follower && model) {
+      follower.jumpTo(firstTokenOfSlide(model, index), Date.now());
+      spoken.current = [];
+      setFollow(follower.state());
+    }
+  }, [mains, matcher, settings.pauseAfterManualSeconds, follower, model]);
 
   const openControls = useCallback(async () => {
     if (pipRef.current) return;
@@ -395,19 +449,6 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     navigate(`/sessions/${record.id}`, { replace: true });
   }
 
-  const transcriptList = (
-    <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto text-[13px]" aria-live="polite">
-      {lines.map((l, i) => (
-        <li key={i} className={`flex gap-3 ${l.slideLabel ? "rounded-md bg-surface-2 px-2 py-1.5" : ""}`}>
-          <span className="shrink-0 text-[11px] text-faint">{l.t}</span>
-          <span>{l.text}{l.slideLabel && <span className="mt-1 block text-[11px] text-accent">{l.slideLabel}</span>}</span>
-        </li>
-      ))}
-      {interim && <li className="pl-9 text-muted">{interim}</li>}
-      <li className="flex items-center gap-2 text-xs text-faint"><span className="size-1.5 rounded-full bg-bad" aria-hidden />Listening…</li>
-    </ol>
-  );
-
   const micLabel = mic.state === "on" ? "Mic on" : mic.state === "denied" ? "Mic blocked" : mic.state === "requesting" ? "Mic starting" : "Mic off";
   const bars = [0.35, 0.7, 0.5, 0.9, 0.4].map((b) => Math.max(0.15, Math.min(1, b * (0.4 + mic.level * 1.4))));
 
@@ -444,8 +485,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3">
-        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Live transcript</p>
-        {transcriptList}
+        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
+        <Reader model={model} state={follow} slideCount={mains.length} />
       </div>
       {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
       {problem && <p role="alert" className="text-warn">{problem}</p>}
@@ -516,7 +557,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
           </div>
           <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface p-4">
             <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
-              <span>Live transcript</span>
+              <span>Your script</span>
               <span className="flex rounded-full border border-line p-0.5 normal-case tracking-normal" role="radiogroup" aria-label="Transcript source">
                 {(["live", "sample"] as const).map((v) => (
                   <button key={v} role="radio" aria-checked={source === v} onClick={() => setSource(v)} className={`rounded-full px-2 py-0.5 text-[11px] ${source === v ? "bg-surface-2 text-ink" : "text-faint hover:text-ink"}`}>
@@ -525,7 +566,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
                 ))}
               </span>
             </div>
-            {transcriptList}
+            <Reader model={model} state={follow} slideCount={mains.length} />
           </div>
         </aside>
       </div>

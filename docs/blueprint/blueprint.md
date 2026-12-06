@@ -86,7 +86,7 @@ AI calls during a presentation are rate limited per session.
 | Slide preparation | Built. Groq `openai/gpt-oss-120b` through `/api/ai`, signed-in accounts only. The demo account uses the simple local builder ([0014](adr/0014-ai-preparation-on-the-server-with-groq.md)) |
 | Scripture parser | Built and tested ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) |
 | Scripture library | Built. King James Version (public domain) in `public/bible/kjv.json`, loaded in the browser and kept in the offline cache plan |
-| Live matcher | Built, on the device, using word scoring. Embeddings and a vector store are not built |
+| Live matcher | Built, on the device. A follower tracks the speaker along their notes and changes slides ahead of them ([0016](adr/0016-follow-the-speaker-along-the-script.md)); word scoring ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) handles scripture, quotes and decks without a script. Embeddings and a vector store are not built |
 | Speech-to-text | Built: on-device Chrome recognition, a cloud Whisper engine on a Hugging Face Space, and Auto with fallback ([0013](adr/0013-speech-engines-and-offline-fallback.md)). Tested with a microphone in the lab only |
 | Summaries and action items | Written by the AI from the real transcript, with a plain fallback |
 | Chrome tab with Document Picture-in-Picture, Safari pop-up | Not built |

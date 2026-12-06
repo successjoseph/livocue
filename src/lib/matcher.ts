@@ -282,7 +282,7 @@ export class Matcher {
 const heardWords = (heard: { text: string }[]) => heard.reduce((n, h) => n + h.text.split(/\s+/).length, 0);
 
 /** Edit distance, giving up early once it is certain to be above `max`. */
-function editDistance(a: string, b: string, max: number): number {
+export function editDistance(a: string, b: string, max: number): number {
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];

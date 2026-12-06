@@ -1,7 +1,7 @@
 ---
 title: LivoCue speech engine
 emoji: 🎙️
-colorFrom: orange
+colorFrom: red
 colorTo: pink
 sdk: gradio
 app_file: app.py

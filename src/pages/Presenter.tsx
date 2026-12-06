@@ -187,7 +187,19 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   /** Speech has been understood. Decide what it means for the screen. */
   const onSpeech = useCallback(
     (e: SpeechEvent) => {
-      if (e.kind === "interim") return setInterim(e.text);
+      if (e.kind === "interim") {
+        setInterim(e.text);
+        // The grey text is used too, so a slide can follow the speaker without waiting for a pause.
+        const { mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
+        if (!e.text || !follow || paused > 0) return;
+        const d = matcher.push(e.text, Date.now(), idx, { interim: true });
+        if (d.type === "main") showMain(d.index, d.why);
+        else if (d.type === "aux") {
+          const target = deck.slides.find((s) => s.id === d.slideId);
+          if (target) showAux(target, d.why);
+        }
+        return;
+      }
       if (e.kind === "note") {
         if (/cloud engine\./i.test(e.text) && /^Using/.test(e.text)) setEngine("Cloud");
         else if (/^Using on-device/.test(e.text)) setEngine("On-device");

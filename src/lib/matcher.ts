@@ -12,7 +12,7 @@
  *  - When two slides are close, or the score is middling, it answers "unclear" so the caller can
  *    ask the AI. It never guesses.
  */
-import { parseReferences, parseSlideReference, refMatches, type Ref } from "./scripture.ts";
+import { parseReferences, parseSlideReference, refMatches, refNear, type Ref } from "./scripture.ts";
 
 export interface MatchSlide {
   id: string;
@@ -157,21 +157,25 @@ export class Matcher {
   }
 
   /** Feed one finished phrase of speech. `current` is the index of the main slide on screen. */
-  push(text: string, now: number, current: number, opts: { whenNothingMatches?: "keep" | "title" } = {}): Decision {
+  push(text: string, now: number, current: number, opts: { whenNothingMatches?: "keep" | "title"; interim?: boolean } = {}): Decision {
     const ws = words(text).map((w) => this.fix(w));
-    this.heard.push({ at: now, words: ws, text });
-    this.heard = this.heard.filter((h) => now - h.at <= WINDOW_MS);
-    const spokenText = this.heard.map((h) => h.text).join(" ");
+    // Interim text is the grey, still-changing line from the recogniser. It is used to find the slide
+    // sooner, but it is not remembered, because the final version replaces it.
+    const interim = Boolean(opts.interim);
+    const base = this.heard.filter((h) => now - h.at <= WINDOW_MS);
+    if (!interim) this.heard = base.concat({ at: now, words: ws, text });
+    const heard = interim ? base.concat({ at: now, words: ws, text }) : this.heard;
+    const spokenText = heard.map((h) => h.text).join(" ");
 
     // 1. Scripture references.
-    for (const ref of parseReferences(text)) {
-      const hit = this.auxes.find((a) => a.ref && refMatches(ref, a.ref));
+    for (const ref of interim ? [] : parseReferences(text)) {
+      const hit = this.auxes.find((a) => a.ref && refMatches(ref, a.ref)) ?? this.auxes.find((a) => a.ref && refNear(ref, a.ref));
       if (hit) return { type: "aux", slideId: hit.slide.id, why: `Reference ${ref.book} ${ref.chapter}` };
       if (ref.explicit) return { type: "reference", ref, why: `Reference ${ref.book} ${ref.chapter}` };
     }
 
     // 2. Quotes the speaker reads out.
-    const heardSet = new Set(this.heard.flatMap((h) => h.words));
+    const heardSet = new Set(heard.flatMap((h) => h.words));
     for (const a of this.auxes) {
       if (!a.quote) continue;
       let hits = 0;
@@ -183,7 +187,7 @@ export class Matcher {
 
     // 3. Main slides.
     const window = new Map<string, number>();
-    for (const h of this.heard) for (const w of h.words) window.set(w, (window.get(w) ?? 0) + 1);
+    for (const h of heard) for (const w of h.words) window.set(w, (window.get(w) ?? 0) + 1);
     let wsum = 0;
     for (const [t, w] of window) wsum += (w * (this.idf.get(t) ?? 1)) ** 2;
     const windowNorm = Math.sqrt(wsum) || 1;
@@ -193,14 +197,16 @@ export class Matcher {
       if (p.slide.layout === "title" || p.slide.layout === "closing") return 0;
       let s = this.score(p, window, windowNorm);
       const delta = i - current;
-      if (delta === 1) s *= 1.15;
+      // After the closing slide, going back or moving on is made easier, not harder.
+      if (current === last) s *= 1.3;
+      else if (delta === 1) s *= 1.15;
       else if (delta < 0 || delta > 2) s *= 0.8;
       return s;
     });
 
     // The closing slide needs closing words and the talk to be nearly over.
     const closing = this.mains[last];
-    if (closing?.slide.layout === "closing" && current >= last - 2 && current !== last && CLOSING_WORDS.test(text)) {
+    if (closing?.slide.layout === "closing" && current >= last - 2 && current !== last && !interim && CLOSING_WORDS.test(text)) {
       return this.commit(last, now, "Closing words", true);
     }
 
@@ -212,7 +218,7 @@ export class Matcher {
     const cur = scores[current] ?? 0;
 
     if (top > 0.1) this.lastMatchAt = now;
-    else if (ws.length >= 3 && now - this.lastMatchAt > OFFSCRIPT_MS && heardWords(this.heard) >= 15) {
+    else if (!interim && ws.length >= 3 && now - this.lastMatchAt > OFFSCRIPT_MS && heardWords(heard) >= 15) {
       this.lastMatchAt = now;
       return opts.whenNothingMatches === "title" ? { type: "offscript" } : { type: "stay" };
     }
@@ -227,7 +233,7 @@ export class Matcher {
     const second = ranked[1]?.s ?? 0;
     const middling = top >= 0.15 && top < MIN_SCORE;
     const tie = ranked[0] !== undefined && top >= 0.2 && second >= top * 0.85 && top >= cur;
-    if ((middling || tie) && spokenText.split(/\s+/).length >= 8) {
+    if (!interim && (middling || tie) && spokenText.split(/\s+/).length >= 8) {
       const ids = ranked.slice(0, 4).filter((x) => x.s > 0.1).map((x) => this.mains[x.i]!.slide.id);
       const key = ids.join(",");
       if (ids.length >= 2 && key !== this.lastCandidates) {

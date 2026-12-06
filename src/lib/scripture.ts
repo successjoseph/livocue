@@ -241,6 +241,17 @@ export function refMatches(spoken: Ref, shown: Ref): boolean {
   return spoken.from <= hTo && shown.from <= sTo;
 }
 
+/**
+ * Recognition often mishears numbers ("1:9" as "1:19", "23" as "24"). A spoken reference that is in the
+ * same book as a slide's, within one chapter and ten verses, is read as that slide's passage.
+ */
+export function refNear(spoken: Ref, shown: Ref): boolean {
+  if (spoken.book !== shown.book || !spoken.explicit) return false;
+  if (Math.abs(spoken.chapter - shown.chapter) > 1) return false;
+  if (spoken.from === undefined || shown.from === undefined) return false;
+  return Math.abs(spoken.from - shown.from) <= 10;
+}
+
 /** Parses a reference written on a slide, such as "Psalm 23:1" or "2 Timothy 3:16-17". */
 export function parseSlideReference(text: string): Ref | null {
   return parseReferences(text)[0] ?? null;

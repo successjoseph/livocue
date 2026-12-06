@@ -18,10 +18,16 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
 
-/** "owner/name" becomes https://owner-name.hf.space; a full URL is used as given. */
+/**
+ * Accepts "owner/name", the Space's page address (huggingface.co/spaces/owner/name),
+ * or its direct address (https://owner-name.hf.space), and returns the direct address.
+ */
 export function spaceBase(id: string): string {
-  if (/^https?:\/\//i.test(id)) return id.replace(/\/+$/, "");
-  return `https://${id.toLowerCase().replace(/[/_.]/g, "-")}.hf.space`;
+  const value = id.trim();
+  if (/^https?:\/\/[^/]+\.hf\.space/i.test(value)) return value.replace(/\/+$/, "");
+  const match = value.match(/(?:huggingface\.co\/spaces\/)?([^/\s]+)\/([^/\s?#]+)\/?$/i);
+  const [owner, name] = match ? [match[1]!, match[2]!] : [value, ""];
+  return `https://${`${owner}-${name}`.toLowerCase().replace(/[/_.]/g, "-").replace(/-+$/, "")}.hf.space`;
 }
 
 /** Says whose token this is, for error messages. Never includes the token itself. */

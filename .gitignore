@@ -10,3 +10,9 @@ Thumbs.db
 .idea/
 .claude/
 .vercel
+!.env.example
+
+# Firebase Admin service account key. Never commit.
+firebase-admin-key.json
+*-adminsdk-*.json
+serviceAccount*.json

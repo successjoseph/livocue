@@ -19,7 +19,7 @@ Agree the idea, roles, name and documents. See the [checklist](checklist.md).
 | 7 | AI disambiguation, spoken commands, closing detection, post-presentation records, testing |
 | 8 | Final integration, installers, deployment, demonstration |
 
-Build P0 first. Defer P1 and P2 until the Prepare, Review and Present flow is stable.
+Status: the workflow is built in code (see the [checklist](checklist.md) for what remains). Build P0 first. Defer P1 and P2 until the Prepare, Review and Present flow is stable.
 
 ## Phase 3: Hardening
 

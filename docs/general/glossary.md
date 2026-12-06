@@ -28,3 +28,10 @@ Keep this in step with the requirements and the blueprint.
 | **Scripture Reference Library** | The on-device scripture dataset, looked up by book, chapter and verse. |
 | **Plan limits** | The file size and file count allowed for a free or paid account. |
 | **Off script** | Speech that matches no slide. |
+| **Demo mode** | A local account with sample presentations, opened from the sign-in screens, for showing the app without a real account. |
+| **Cues** | Short phrases the AI writes for a slide, saying what the speaker is likely to say when it is due. Used by the matcher. |
+| **On-device recognition** | Speech-to-text done by the browser on the computer, with no internet needed. |
+| **Cloud engine** | The Whisper model on the Hugging Face Space that turns short audio clips into text. |
+| **Auto engine** | Uses the cloud engine and falls back to on-device recognition when offline or when the cloud fails. |
+| **Matcher** | The on-device code that scores what the speaker said against each slide and decides when to move. |
+| **Speech lab** | A demo-mode page at `/lab/speech` for comparing speech engines. |

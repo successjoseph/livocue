@@ -35,7 +35,7 @@ Draft. Updated as accounts and cloud data went live. Review again once real infr
 | Text in an uploaded document tries to steer the AI | Same response as above: output is sanitised into slide fields, scripture headings are blanked, quote slides are dropped unless the text is in the notes, lists are capped. |
 | Keys pasted into chat or read from a terminal | Keys live in Vercel, GitHub and the git-ignored `.env.local`. Anything exposed is revoked and replaced. This happened once with Hugging Face tokens; all were rotated. |
 | Collaborators clone the repository | The repository is public and holds no secrets. Anything sensitive stays out of commits. |
-| Embedding model tampered with | The model is served from this site, committed to the repository, and the runtime comes from the pinned npm package. If it cannot load, matching uses words alone. |
+| Embedding model and runtime files fetched from third-party hosts | The model comes from Hugging Face and the runtime files from a public CDN on first use, then stay in the browser. Pin versions. Hosting both ourselves is an open item. If they cannot load, matching uses words alone. |
 | Wrong scripture text shown | Text always comes from the Scripture Reference Library, never generated. |
 
 ## Not covered yet

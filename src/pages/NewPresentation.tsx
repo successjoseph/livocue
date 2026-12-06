@@ -1,0 +1,296 @@
+import { AlertCircle, Check, FileText, Loader2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { StageBar } from "../components/Shell";
+import { SlideView } from "../components/SlideView";
+import { Button, Field, Input, Segmented } from "../components/ui";
+import { q4Slides } from "../lib/mockData";
+import { prepareDeck } from "../lib/prepare";
+import { useStore } from "../lib/store";
+import { PLAN, type Accent, type Theme, type Visuals } from "../lib/types";
+
+const ACCEPT = [".pdf", ".doc", ".docx", ".txt", ".md"];
+const TEXT_TYPES = [".txt", ".md"];
+
+interface Item {
+  id: string;
+  name: string;
+  size: number;
+  status: "processing" | "ready" | "error";
+  progress: number;
+  error?: string;
+  text: string;
+}
+
+const ext = (name: string) => name.slice(name.lastIndexOf(".")).toLowerCase();
+const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+const stem = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+
+export function NewPresentation() {
+  const { user, savePresentation } = useStore();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [step, setStep] = useState<"files" | "look" | "preparing">("files");
+  const [tab, setTab] = useState<"upload" | "paste">(params.get("tab") === "paste" ? "paste" : "upload");
+  const [items, setItems] = useState<Item[]>([]);
+  const [pasted, setPasted] = useState("");
+  const [title, setTitle] = useState("");
+  const [presenter, setPresenter] = useState(user?.name ?? "");
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const [theme, setTheme] = useState<Theme>("chalk");
+  const [visuals, setVisuals] = useState<Visuals>("illustrations");
+  const [accent, setAccent] = useState<Accent>("valley-dusk");
+  const [progress, setProgress] = useState(0);
+
+  const suggested = items.find((i) => i.status === "ready")?.name;
+  useEffect(() => {
+    if (!titleTouched && suggested) setTitle(stem(suggested).replace(/^\w/, (c) => c.toUpperCase()));
+  }, [suggested, titleTouched]);
+
+  function addFiles(list: FileList | File[]) {
+    const incoming = Array.from(list);
+    const room = PLAN.maxFiles - items.length;
+    const problems: string[] = [];
+    const accepted: File[] = [];
+    for (const f of incoming) {
+      if (!ACCEPT.includes(ext(f.name))) problems.push(`${f.name} is not a supported file. Use PDF, Word or text.`);
+      else if (f.size > PLAN.maxFileMb * 1024 * 1024) problems.push(`${f.name} is ${mb(f.size)} MB. The ${PLAN.name} plan allows ${PLAN.maxFileMb} MB per file.`);
+      else if (accepted.length >= room) problems.push(`Only ${PLAN.maxFiles} files fit in one presentation.`);
+      else accepted.push(f);
+    }
+    setNotice([...new Set(problems)].join(" "));
+
+    for (const f of accepted) {
+      const id = `${f.name}-${f.size}-${Math.random().toString(36).slice(2, 7)}`;
+      setItems((cur) => [...cur, { id, name: f.name, size: f.size, status: "processing", progress: 8, text: "" }]);
+      const read = TEXT_TYPES.includes(ext(f.name)) ? f.text() : Promise.resolve("");
+      let p = 8;
+      const timer = setInterval(() => {
+        p = Math.min(92, p + 14);
+        setItems((cur) => cur.map((i) => (i.id === id && i.status === "processing" ? { ...i, progress: p } : i)));
+      }, 220);
+      Promise.all([read, new Promise((r) => setTimeout(r, 1100))])
+        .then(([text]) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "ready", progress: 100, text } : i))))
+        .catch(() =>
+          setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "error", error: "Couldn't read text from this file. Try a text-based PDF or Word file." } : i))),
+        )
+        .finally(() => clearInterval(timer));
+    }
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDrag(false);
+    addFiles(e.dataTransfer.files);
+  }
+
+  const readyItems = items.filter((i) => i.status === "ready");
+  const hasContent = tab === "upload" ? readyItems.length > 0 : pasted.trim().length >= 20;
+  const busy = items.some((i) => i.status === "processing");
+  const canContinue = hasContent && !busy && title.trim() !== "" && presenter.trim() !== "";
+
+  const preview = useMemo(
+    () => [
+      { ...q4Slides[0]!, heading: title.trim() || "Your presentation", text: presenter || undefined },
+      q4Slides[1]!,
+      q4Slides.find((s) => s.layout === "quote")!,
+    ],
+    [title, presenter],
+  );
+
+  function prepare() {
+    setStep("preparing");
+    let p = 0;
+    const timer = setInterval(() => {
+      p += 9;
+      setProgress(Math.min(100, p));
+      if (p >= 100) {
+        clearInterval(timer);
+        const text = tab === "paste" ? pasted : readyItems.map((i) => i.text).filter(Boolean).join("\n\n");
+        const deck = prepareDeck({
+          title: title.trim(),
+          presenter: presenter.trim(),
+          files: tab === "paste" ? ["Pasted text"] : readyItems.map((i) => i.name),
+          text,
+          theme,
+          visuals,
+          accent,
+        });
+        savePresentation(deck);
+        navigate(`/p/${deck.id}`, { replace: true });
+      }
+    }, 160);
+  }
+
+  if (step === "preparing") {
+    return (
+      <div className="flex h-full flex-col">
+        <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
+        <div className="grid flex-1 place-items-center">
+          <div className="w-full max-w-sm text-center" role="status">
+            <Loader2 className="mx-auto size-6 animate-spin text-accent" aria-hidden />
+            <h1 className="mt-4 text-lg font-semibold">Preparing your slides</h1>
+            <p className="mt-1 text-sm text-muted">Building the deck from your notes.</p>
+            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress}%` }} /></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === "look") {
+    return (
+      <div className="flex h-full flex-col">
+        <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
+        <div className="grid flex-1 grid-cols-1 gap-8 overflow-y-auto p-8 lg:grid-cols-[1fr_340px]">
+          <div className="max-w-[760px]">
+            <h1 className="text-[26px] font-semibold tracking-tight">Choose your look</h1>
+
+            <Group label="Theme">
+              <div className="grid grid-cols-3 gap-3">
+                {(["chalk", "paper", "bold"] as Theme[]).map((t) => (
+                  <Choice key={t} selected={theme === t} onClick={() => setTheme(t)} label={t[0]!.toUpperCase() + t.slice(1)}>
+                    <SlideView slide={preview[0]!} theme={t} visuals={visuals} accent={accent} />
+                  </Choice>
+                ))}
+              </div>
+            </Group>
+
+            <Group label="Visuals">
+              <div className="grid grid-cols-4 gap-3">
+                {([["illustrations", "Illustrations"], ["photos", "Photos"], ["abstract", "Abstract"], ["none", "None"]] as [Visuals, string][]).map(([v, label]) => (
+                  <Choice key={v} selected={visuals === v} onClick={() => setVisuals(v)} label={label}>
+                    <SlideView slide={q4Slides[5]!} theme={theme} visuals={v} accent={accent} />
+                  </Choice>
+                ))}
+              </div>
+            </Group>
+
+            <Group label="Accent">
+              <div className="flex gap-3">
+                {([["valley-dusk", "Valley Dusk", "from-pink to-accent"], ["canopy", "Canopy", "from-ok to-lime-400"]] as [Accent, string, string][]).map(([a, label, grad]) => (
+                  <button
+                    key={a}
+                    aria-pressed={accent === a}
+                    onClick={() => setAccent(a)}
+                    className={`flex items-center gap-2.5 rounded-full border px-4 py-2 text-[13px] ${accent === a ? "border-ink bg-surface-2" : "border-line bg-surface text-muted hover:text-ink"}`}
+                  >
+                    <span className={`size-4 rounded-full bg-gradient-to-br ${grad}`} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </Group>
+
+            <div className="mt-10 flex items-center justify-end gap-3">
+              <Button variant="ghost" onClick={() => setStep("files")}>Back</Button>
+              <Button variant="primary" onClick={prepare}>Prepare slides</Button>
+            </div>
+          </div>
+
+          <aside className="rounded-2xl border border-line bg-sidebar p-4" aria-label="Preview">
+            <div className="mb-3 flex items-baseline justify-between text-xs"><span className="font-medium">Preview</span><span className="text-faint">{theme[0]!.toUpperCase() + theme.slice(1)} · {accent === "canopy" ? "Canopy" : "Valley Dusk"}</span></div>
+            <div className="space-y-3">
+              {preview.map((s, i) => (
+                <div key={i} className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={s} theme={theme} visuals={visuals} accent={accent} /></div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
+      <div className="flex-1 overflow-y-auto px-6 py-10">
+        <div className="mx-auto w-full max-w-[600px]">
+          <h1 className="text-[26px] font-semibold tracking-tight">New presentation</h1>
+
+          <div className="mt-5 inline-flex">
+            <Segmented value={tab} onChange={setTab} label="Add content by" options={[{ value: "upload", label: "Upload files" }, { value: "paste", label: "Paste text" }]} />
+          </div>
+
+          {tab === "upload" ? (
+            <>
+              <div
+                onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+                onDragLeave={() => setDrag(false)}
+                onDrop={onDrop}
+                className={`mt-4 flex flex-col items-center rounded-2xl border border-dashed px-6 py-12 text-center transition-colors ${drag ? "border-accent bg-accent/5" : "border-faint"}`}
+              >
+                <Upload className="size-5" aria-hidden />
+                <p className="mt-3 text-sm font-medium">Drop your notes and documents here</p>
+                <p className="mt-1 text-xs text-muted">or <button className="underline underline-offset-2 hover:text-ink" onClick={() => input.current?.click()}>browse files</button></p>
+                <p className="mt-3 text-[11px] text-faint">PDF, Word or text · up to {PLAN.maxFiles} files &amp; {PLAN.maxFileMb} MB each</p>
+                <input ref={input} type="file" multiple accept={ACCEPT.join(",")} className="sr-only" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} aria-label="Choose files" />
+              </div>
+
+              {notice && <p role="alert" className="mt-3 flex items-start gap-2 text-[13px] text-bad"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />{notice}</p>}
+
+              {items.length > 0 && (
+                <ul className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface" aria-label="Added files">
+                  {items.map((i) => (
+                    <li key={i.id} className="flex items-center gap-3 px-4 py-3">
+                      <FileText className="size-4 shrink-0 text-muted" aria-hidden />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px]">{i.name}</p>
+                        <p className={`text-[11px] ${i.status === "error" ? "text-bad" : "text-muted"}`}>
+                          {i.status === "error" ? i.error : i.status === "processing" ? `${mb(i.size)} MB · Reading text` : `${mb(i.size)} MB`}
+                        </p>
+                      </div>
+                      {i.status === "ready" && <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs"><Check className="size-3 text-ok" aria-hidden />Ready</span>}
+                      {i.status === "processing" && <div className="h-1 w-20 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-warn transition-all" style={{ width: `${i.progress}%` }} /></div>}
+                      {i.status === "error" && <button className="text-xs text-muted hover:text-ink" onClick={() => setItems((cur) => cur.filter((x) => x.id !== i.id))}>Remove</button>}
+                      {i.status !== "error" && <button className="text-xs text-faint hover:text-ink" aria-label={`Remove ${i.name}`} onClick={() => setItems((cur) => cur.filter((x) => x.id !== i.id))}>×</button>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <label className="mt-4 block">
+              <span className="sr-only">Notes</span>
+              <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={11} placeholder="Paste your notes or outline here. Separate each idea with a blank line." className="w-full resize-none rounded-2xl border border-line bg-surface p-4 text-sm placeholder:text-faint focus:border-accent/60 focus:outline-none" />
+            </label>
+          )}
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <Field label="Presentation title" hint={!titleTouched && suggested ? `Suggested from ${suggested}` : undefined}>
+              <Input value={title} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} placeholder="e.g. Q4 Business Review" />
+            </Field>
+            <Field label="Presenter name"><Input value={presenter} onChange={(e) => setPresenter(e.target.value)} placeholder="Your name" /></Field>
+          </div>
+
+          <div className="mt-8 flex items-center justify-end gap-3">
+            <Button variant="ghost" onClick={() => navigate(-1)}>Cancel</Button>
+            <Button variant="primary" disabled={!canContinue} onClick={() => setStep("look")}>Continue</Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-7">
+      <h2 className="mb-3 text-xs text-muted">{label}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Choice({ selected, onClick, label, children }: { selected: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} aria-pressed={selected} className={`rounded-xl border p-2 text-left transition-colors ${selected ? "border-ink bg-surface-2" : "border-line bg-surface hover:border-faint"}`}>
+      <div className="overflow-hidden rounded-lg">{children}</div>
+      <p className="mt-2 flex items-center gap-1.5 px-1 text-xs">{label}{selected && <Check className="size-3.5" aria-hidden />}</p>
+    </button>
+  );
+}

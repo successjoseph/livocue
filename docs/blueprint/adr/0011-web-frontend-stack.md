@@ -1,6 +1,6 @@
 # 0011. Web frontend stack
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 The Figma design needed a working frontend quickly, and the team needed something every member can open in a browser. [0003](0003-desktop-app-with-local-and-cloud-copy.md) decided the product is a desktop application. The window and display control it asks for are not built yet.

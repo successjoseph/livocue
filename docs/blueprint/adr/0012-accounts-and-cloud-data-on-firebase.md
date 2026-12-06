@@ -1,6 +1,6 @@
 # 0012. Accounts and cloud data on Firebase
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 [0003](0003-desktop-app-with-local-and-cloud-copy.md) needs accounts and a cloud copy of every presentation. The blueprint lists the cloud service and its technology as open.

@@ -91,7 +91,7 @@ AI calls during a presentation are rate limited per session.
 
 ## Research input
 
-The research report in the project files supports these choices for the live matcher. They are recommendations for the team to confirm, not rules.
+The research report in the project files supports these choices for the live matcher.
 
 - Match on the device with embeddings first. Call an AI model only for unclear cases. Lightweight embeddings scored best in the study that compared them, and an AI model misread everyday remarks as the end of a talk.
 - Use conservative thresholds and a cooldown, because a wrong jump is seen by the whole room.
@@ -104,7 +104,7 @@ The research report in the project files supports these choices for the live mat
 | Question | Owner | Needed by |
 |---|---|---|
 | Scripture translation and its licence | Team | Phase 1 |
-| Technology choices for the remaining layers: document processing, vector store, speech provider, embedding model, AI preparation, desktop shell. Frontend and cloud service are proposed in 0011 and 0012 | Engineering | Phase 1 |
+| Technology choices for the remaining layers: document processing, vector store, speech provider, embedding model, AI preparation, desktop shell. Frontend and cloud service are decided in 0011 and 0012 | Engineering | Phase 1 |
 | Speech provider and embedding model | Engineering | Phase 1 |
 | Number of templates in the first release | Design | Phase 1 |
 | Research findings on existing tools and the gap this fills | Research | Phase 1 |

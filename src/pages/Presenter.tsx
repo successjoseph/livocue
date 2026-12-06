@@ -429,6 +429,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Live transcript</p>
         {transcriptList}
       </div>
+      {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
       {problem && <p role="alert" className="text-warn">{problem}</p>}
     </div>
   );

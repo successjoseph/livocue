@@ -91,6 +91,7 @@ Shape:
       "authorNote": "quote layout: their role or source",
       "reference": "scripture layout: for example Psalm 23:1",
       "variant": "left" | "centred",
+      "notes": "the sentences from the notes that this slide covers, copied as the speaker wrote them, up to 500 characters",
       "cues": ["3 to 6 short phrases or keywords the speaker is likely to SAY when this slide should be on screen"],
       "source": "name of the file the content came from"
     }
@@ -103,6 +104,7 @@ Rules:
 - Quotes: copy the words exactly as they appear in the notes. Never write a quotation yourself. Only include an author the notes give; otherwise leave author empty.
 - Scripture: give only the "reference" (book chapter:verse, or a range). Leave "heading" as an empty string. The verse text is filled in later from a Bible library, so never write verse text yourself.
 - Headings are short (under 12 words). Do not invent facts, numbers or names that are not in the notes.
+- "notes" is the part of the notes this slide is about, copied word for word (trim to the most relevant sentences). The speaker mostly talks from the notes, so this is what the live matcher listens for. Every main slide needs notes, including the title and closing slides (use the opening and closing lines of the notes).
 - "cues" are what the speaker would say aloud, in the speaker's own words from the notes, including names and key terms. Every slide needs cues.
 - Write in the same language as the notes.`;
 
@@ -122,6 +124,8 @@ function sanitiseSlides(raw: unknown, files: string[]): Json[] {
       variant: s.variant === "centred" ? "centred" : "left",
       cues: strList(s.cues, 8),
     };
+    const notes = str(s.notes, 700);
+    if (notes) slide.notes = notes;
     const text = str(s.text, 500);
     if (text) slide.text = text;
     if (layout === "list") slide.items = strList(s.items, 4, 90);

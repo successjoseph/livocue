@@ -24,6 +24,7 @@ export interface MatchSlide {
   eyebrow?: string;
   reference?: string;
   cues?: string[];
+  notes?: string;
 }
 
 export type Decision =
@@ -106,6 +107,7 @@ export class Matcher {
     add(slide.text, 1);
     for (const item of slide.items ?? []) add(item, 1.5);
     for (const cue of slide.cues ?? []) add(cue, 2);
+    add(slide.notes, 1.2);
     const quote = slide.layout === "quote" ? new Set(words(slide.heading)) : null;
     const ref = slide.layout === "scripture" && slide.reference ? parseSlideReference(slide.reference) : null;
     return { slide, weights, norm: 1, quote: quote && quote.size >= 3 ? quote : null, ref };
@@ -236,7 +238,7 @@ export class Matcher {
     const p = [...this.mains, ...this.auxes].find((x) => x.slide.id === id);
     if (!p) return null;
     const s = p.slide;
-    return { id, label: s.heading.slice(0, 100), summary: [s.text, ...(s.items ?? []), ...(s.cues ?? [])].filter(Boolean).join("; ").slice(0, 280) };
+    return { id, label: s.heading.slice(0, 100), summary: [s.text, ...(s.items ?? []), ...(s.cues ?? []), s.notes?.slice(0, 160)].filter(Boolean).join("; ").slice(0, 280) };
   }
 
   recent(): string {

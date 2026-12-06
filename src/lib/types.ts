@@ -22,6 +22,8 @@ export interface Slide {
   source?: string;
   /** Short phrases the speaker is likely to say when this slide belongs on screen. Used by the live matcher. */
   cues?: string[];
+  /** The passage from the source notes this slide covers. The speaker mostly talks from these, so the matcher listens for them. */
+  notes?: string;
   /** Scripture slides: true while the verse text has not been filled in from the Bible library. */
   verseMissing?: boolean;
 }

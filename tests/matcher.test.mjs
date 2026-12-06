@@ -67,3 +67,17 @@ test("a close call asks for help instead of guessing", () => {
   assert.ok(["unclear", "main", "stay"].includes(d.type));
   assert.notEqual(d.type, "aux");
 });
+
+test("follows the speaker's own notes, not just the slide words", () => {
+  const withNotes = [
+    { id: "t", kind: "main", layout: "title", heading: "Research Report" },
+    { id: "ov", kind: "main", layout: "section", heading: "Purpose", notes: "In the overview we explain why LivoCue exists and who it is for", cues: ["why we built it"] },
+    { id: "lit", kind: "main", layout: "list", heading: "Existing tools", notes: "Pewbeam and Rhema project verses but none follow the speaker", cues: ["other tools"] },
+    { id: "end", kind: "main", layout: "closing", heading: "Thank you" },
+  ];
+  const m = new Matcher(withNotes);
+  let d = m.push("let us take a look at the overview", 10_000, 0);
+  if (d.type === "stay") d = m.push("in the overview we explain why it exists", 14_000, 0);
+  assert.equal(d.type, "main");
+  assert.equal(d.index, 1);
+});

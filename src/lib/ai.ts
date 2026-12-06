@@ -47,6 +47,7 @@ export interface AiSlide {
   reference?: string;
   variant: "left" | "centred";
   cues: string[];
+  notes?: string;
   source?: string;
 }
 

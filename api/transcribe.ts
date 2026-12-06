@@ -1,0 +1,96 @@
+/**
+ * POST /api/transcribe
+ * Body: a short WAV clip. Optional header x-prompt: URL-encoded vocabulary hint text.
+ * Optional header Authorization: Bearer <Firebase ID token>.
+ * Forwards the clip to the Gradio Space named by HF_SPACE and returns { text }.
+ * The Hugging Face token (HF_TOKEN) stays here and never reaches the browser.
+ */
+declare const process: { env: Record<string, string | undefined> };
+
+const MAX_BYTES = 2 * 1024 * 1024;
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+
+/** "owner/name" becomes https://owner-name.hf.space; a full URL is used as given. */
+export function spaceBase(id: string): string {
+  if (/^https?:\/\//i.test(id)) return id.replace(/\/+$/, "");
+  return `https://${id.toLowerCase().replace(/[/_.]/g, "-")}.hf.space`;
+}
+
+/** Checks a Firebase ID token with Google's lookup endpoint. */
+async function validIdToken(idToken: string, apiKey: string): Promise<boolean> {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  });
+  return res.ok;
+}
+
+/** Reads the final value from a Gradio server-sent-event stream. */
+export function parseGradioEvents(stream: string): string {
+  let event = "";
+  for (const raw of stream.split("\n")) {
+    const line = raw.trim();
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) {
+      const data = line.slice(5).trim();
+      if (event === "complete") {
+        const parsed: unknown = JSON.parse(data);
+        return Array.isArray(parsed) ? String(parsed[0] ?? "") : "";
+      }
+      if (event === "error") throw new Error(`Space error: ${data}`);
+    }
+  }
+  throw new Error("Space returned no result");
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const space = process.env.HF_SPACE;
+  if (!space) return json({ error: "not-configured" }, 500);
+
+  const auth = request.headers.get("authorization");
+  if (auth?.startsWith("Bearer ")) {
+    const apiKey = process.env.VITE_FIREBASE_API_KEY;
+    if (!apiKey || !(await validIdToken(auth.slice(7), apiKey))) return json({ error: "unauthorized" }, 401);
+  }
+
+  const audio = await request.arrayBuffer();
+  if (audio.byteLength < 1000) return json({ error: "empty-audio" }, 400);
+  if (audio.byteLength > MAX_BYTES) return json({ error: "too-large" }, 413);
+
+  let prompt = "";
+  try {
+    prompt = decodeURIComponent(request.headers.get("x-prompt") ?? "").slice(0, 1500);
+  } catch {
+    /* ignore a malformed prompt header */
+  }
+
+  const base = spaceBase(space);
+  const headers: Record<string, string> = process.env.HF_TOKEN ? { Authorization: `Bearer ${process.env.HF_TOKEN}` } : {};
+
+  try {
+    const form = new FormData();
+    form.append("files", new Blob([audio], { type: "audio/wav" }), "clip.wav");
+    const up = await fetch(`${base}/gradio_api/upload`, { method: "POST", headers, body: form });
+    if (!up.ok) throw new Error(`Upload failed (${up.status})`);
+    const [path] = (await up.json()) as string[];
+    if (!path) throw new Error("Upload returned no path");
+
+    const start = await fetch(`${base}/gradio_api/call/transcribe`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ data: [{ path, meta: { _type: "gradio.FileData" } }, prompt] }),
+    });
+    if (!start.ok) throw new Error(`Call failed (${start.status})`);
+    const { event_id } = (await start.json()) as { event_id: string };
+
+    const result = await fetch(`${base}/gradio_api/call/transcribe/${event_id}`, { headers });
+    if (!result.ok) throw new Error(`Result failed (${result.status})`);
+    return json({ text: parseGradioEvents(await result.text()) });
+  } catch (e) {
+    return json({ error: "upstream", detail: (e as Error).message }, 502);
+  }
+}

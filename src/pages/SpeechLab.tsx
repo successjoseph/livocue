@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { Button, Field, PageTitle, Segmented } from "../components/ui";
-import { BIBLE_BOOKS, SpeechSession, speechSupport, type SpeechEvent } from "../lib/speech";
+import { BIBLE_BOOKS, speechSupport, type SpeechEvent } from "../lib/speech";
+import { createSpeech, type Engine, type EngineMode } from "../lib/speechEngine";
 
 interface Line {
   at: number;
@@ -50,7 +51,8 @@ export function SpeechLab() {
   const [log, setLog] = useState<Entry[]>([]);
   const [spoken, setSpoken] = useState("");
   const [restarts, setRestarts] = useState(0);
-  const session = useRef<SpeechSession | null>(null);
+  const [mode, setMode] = useState<EngineMode>("browser");
+  const session = useRef<Engine | null>(null);
   const t0 = useRef(0);
 
   useEffect(() => () => session.current?.stop(), []);
@@ -80,8 +82,8 @@ export function SpeechLab() {
     setLog([]);
     setInterim("");
     setRestarts(0);
-    session.current = new SpeechSession({ lang, onDevice: onDevice === "on", phrases: hints === "on" ? BIBLE_BOOKS : [] }, handle);
-    session.current.start();
+    session.current = createSpeech(mode, { lang, onDevice: onDevice === "on", phrases: hints === "on" ? BIBLE_BOOKS : [] }, handle);
+    void session.current.start();
     setRunning(true);
   }
 
@@ -105,6 +107,12 @@ export function SpeechLab() {
       {!support.supported && (
         <p role="alert" className="rounded-lg border border-bad/30 bg-bad/10 p-3 text-sm text-bad">This browser has no built-in speech recognition.</p>
       )}
+
+      <Field label="Engine" hint="Browser uses the built-in engine. Cloud sends short clips to the Whisper service. Auto uses the cloud and falls back to on-device when offline.">
+        <div className="max-w-[420px]">
+          <Segmented label="Engine" value={mode} onChange={setMode} options={[{ value: "browser", label: "Browser" }, { value: "cloud", label: "Cloud" }, { value: "auto", label: "Auto" }]} />
+        </div>
+      </Field>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Field label="Language">

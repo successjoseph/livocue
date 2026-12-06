@@ -24,6 +24,19 @@ export function spaceBase(id: string): string {
   return `https://${id.toLowerCase().replace(/[/_.]/g, "-")}.hf.space`;
 }
 
+/** Says whose token this is, for error messages. Never includes the token itself. */
+async function describeToken(token: string): Promise<string> {
+  if (!token) return "No HF_TOKEN is set.";
+  try {
+    const res = await fetch("https://huggingface.co/api/whoami-v2", { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return `HF_TOKEN was rejected by Hugging Face (${res.status}).`;
+    const me = (await res.json()) as { name?: string; auth?: { accessToken?: { role?: string } } };
+    return `HF_TOKEN belongs to ${me.name ?? "unknown"} with role ${me.auth?.accessToken?.role ?? "unknown"}.`;
+  } catch {
+    return "Could not check HF_TOKEN.";
+  }
+}
+
 /** Checks a Firebase ID token with Google's lookup endpoint. */
 async function validIdToken(idToken: string, apiKey: string): Promise<boolean> {
   const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
@@ -81,7 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     const form = new FormData();
     form.append("files", new Blob([audio], { type: "audio/wav" }), "clip.wav");
     const up = await fetch(`${base}/gradio_api/upload`, { method: "POST", headers, body: form });
-    if (!up.ok) throw new Error(`Upload failed (${up.status}${token ? "" : ", no token set"})`);
+    if (!up.ok) throw new Error(`Upload failed (${up.status}). ${await describeToken(token)}`);
     const [path] = (await up.json()) as string[];
     if (!path) throw new Error("Upload returned no path");
 

@@ -1,0 +1,80 @@
+export type Layout = "title" | "statement" | "list" | "section" | "image" | "quote" | "scripture" | "closing";
+export type Theme = "chalk" | "paper" | "bold";
+export type Visuals = "illustrations" | "photos" | "abstract" | "none";
+export type Accent = "valley-dusk" | "canopy";
+export type Variant = "left" | "centred";
+export type DeckStatus = "ready" | "draft" | "preparing";
+
+export interface Slide {
+  id: string;
+  layout: Layout;
+  /** Main slides follow the planned order. Auxiliary slides are shown when the speaker refers to them. */
+  kind: "main" | "aux";
+  heading: string;
+  text?: string;
+  items?: string[];
+  eyebrow?: string;
+  author?: string;
+  authorNote?: string;
+  needsAttribution?: boolean;
+  reference?: string;
+  variant: Variant;
+  source?: string;
+}
+
+export interface Presentation {
+  id: string;
+  title: string;
+  presenter: string;
+  category: string;
+  theme: Theme;
+  visuals: Visuals;
+  accent: Accent;
+  status: DeckStatus;
+  editedAt: number;
+  files: string[];
+  slides: Slide[];
+}
+
+export interface TranscriptLine {
+  t: string;
+  text: string;
+  /** Slide label shown when the matcher moved to a slide on this line. */
+  slideLabel?: string;
+  quote?: boolean;
+}
+
+export interface SessionRecord {
+  id: string;
+  presentationId: string;
+  title: string;
+  category: string;
+  date: number;
+  minutes: number;
+  slidesShown: number;
+  quotesDisplayed: number;
+  summary: string;
+  topics: string[];
+  actionItems: string[];
+  transcript: TranscriptLine[];
+}
+
+export interface User {
+  name: string;
+  email: string;
+}
+
+export interface Settings {
+  microphoneId: string;
+  bibleTranslation: string;
+  whenNothingMatches: "keep" | "title";
+  pauseAfterManualSeconds: 5 | 10 | 30;
+}
+
+export const PLAN = { name: "Free", maxFiles: 5, maxFileMb: 5 } as const;
+
+export const BIBLE_TRANSLATIONS = [
+  "King James Version (KJV)",
+  "World English Bible (WEB)",
+  "American Standard Version (ASV)",
+];

@@ -94,7 +94,10 @@ export async function POST(request: Request): Promise<Response> {
     const form = new FormData();
     form.append("files", new Blob([audio], { type: "audio/wav" }), "clip.wav");
     const up = await fetch(`${base}/gradio_api/upload`, { method: "POST", headers, body: form });
-    if (!up.ok) throw new Error(`Upload failed (${up.status}). ${await describeToken(token)}`);
+    if (!up.ok) {
+      const body = (await up.text()).replace(/\s+/g, " ").slice(0, 200);
+      throw new Error(`Upload failed (${up.status}) at ${base}/gradio_api/upload: ${body}. ${await describeToken(token)}`);
+    }
     const [path] = (await up.json()) as string[];
     if (!path) throw new Error("Upload returned no path");
 

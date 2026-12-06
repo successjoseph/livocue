@@ -16,6 +16,3 @@ Thumbs.db
 firebase-admin-key.json
 *-adminsdk-*.json
 serviceAccount*.json
-
-# Runtime files copied from node_modules by scripts/copy-ort.mjs
-public/ort/

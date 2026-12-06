@@ -24,6 +24,7 @@ export interface MatchSlide {
   eyebrow?: string;
   reference?: string;
   cues?: string[];
+  notes?: string;
 }
 
 export type Decision =
@@ -38,12 +39,12 @@ const STOP = new Set(
   "a an and are as at be but by for from had has have he her his i if in into is it its me my of on or our she so that the their them then there these they this to was we were what when which who will with you your about after all also been can do does just like more not now one out over some than very would".split(" "),
 );
 
-const MIN_SCORE = 0.3;
-const STRONG_SCORE = 0.5;
-const BEAT_CURRENT_BY = 1.25;
+const MIN_SCORE = 0.22;
+const STRONG_SCORE = 0.42;
+const BEAT_CURRENT_BY = 1.2;
 const COOLDOWN_MS = 4000;
 const WINDOW_MS = 45_000;
-const OFFSCRIPT_MS = 20_000;
+const OFFSCRIPT_MS = 30_000;
 const QUOTE_OVERLAP = 0.6;
 const CLOSING_WORDS = /\b(thank you|thanks (everyone|all|for)|any questions|in closing|to conclude|to close|that('s| is) all|let us pray|let's pray|god bless|amen)\b/i;
 
@@ -94,6 +95,33 @@ export class Matcher {
     for (const p of mainsOnly) for (const t of p.weights.keys()) df.set(t, (df.get(t) ?? 0) + 1);
     for (const [t, d] of df) this.idf.set(t, Math.log(1 + n / d));
     for (const p of this.mains) this.finish(p);
+    for (const t of this.idf.keys()) this.vocab.push(t);
+  }
+
+  private vocab: string[] = [];
+  private fixed = new Map<string, string>();
+
+  /**
+   * Fast recognition often mishears a word by a letter or two. A heard word that is not in the
+   * deck but is a near miss of a deck word is read as that deck word.
+   */
+  private fix(w: string): string {
+    if (this.idf.has(w) || w.length < 5) return w;
+    const cached = this.fixed.get(w);
+    if (cached !== undefined) return cached;
+    const allow = w.length >= 9 ? 2 : 1;
+    let best = w;
+    let bestD = allow + 1;
+    for (const t of this.vocab) {
+      if (Math.abs(t.length - w.length) > allow || t[0] !== w[0]) continue;
+      const d = editDistance(w, t, allow);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    this.fixed.set(w, best);
+    return best;
   }
 
   private profile(slide: MatchSlide): Profile {
@@ -106,6 +134,7 @@ export class Matcher {
     add(slide.text, 1);
     for (const item of slide.items ?? []) add(item, 1.5);
     for (const cue of slide.cues ?? []) add(cue, 2);
+    add(slide.notes, 1.2);
     const quote = slide.layout === "quote" ? new Set(words(slide.heading)) : null;
     const ref = slide.layout === "scripture" && slide.reference ? parseSlideReference(slide.reference) : null;
     return { slide, weights, norm: 1, quote: quote && quote.size >= 3 ? quote : null, ref };
@@ -129,7 +158,7 @@ export class Matcher {
 
   /** Feed one finished phrase of speech. `current` is the index of the main slide on screen. */
   push(text: string, now: number, current: number, opts: { whenNothingMatches?: "keep" | "title" } = {}): Decision {
-    const ws = words(text);
+    const ws = words(text).map((w) => this.fix(w));
     this.heard.push({ at: now, words: ws, text });
     this.heard = this.heard.filter((h) => now - h.at <= WINDOW_MS);
     const spokenText = this.heard.map((h) => h.text).join(" ");
@@ -236,7 +265,7 @@ export class Matcher {
     const p = [...this.mains, ...this.auxes].find((x) => x.slide.id === id);
     if (!p) return null;
     const s = p.slide;
-    return { id, label: s.heading.slice(0, 100), summary: [s.text, ...(s.items ?? []), ...(s.cues ?? [])].filter(Boolean).join("; ").slice(0, 280) };
+    return { id, label: s.heading.slice(0, 100), summary: [s.text, ...(s.items ?? []), ...(s.cues ?? []), s.notes?.slice(0, 160)].filter(Boolean).join("; ").slice(0, 280) };
   }
 
   recent(): string {
@@ -245,3 +274,19 @@ export class Matcher {
 }
 
 const heardWords = (heard: { text: string }[]) => heard.reduce((n, h) => n + h.text.split(/\s+/).length, 0);
+
+/** Edit distance, giving up early once it is certain to be above `max`. */
+function editDistance(a: string, b: string, max: number): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+      low = Math.min(low, row[j]!);
+    }
+    if (low > max) return max + 1;
+    prev = row;
+  }
+  return prev[b.length]!;
+}

@@ -17,6 +17,12 @@ import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
 import { useMicrophone } from "../lib/useMicrophone";
 
+/**
+ * Speech engine used while presenting. "browser" is on-device only: fast, works offline, and may hear
+ * words wrong, which the matcher tolerates. Set to "auto" to bring the cloud engine back.
+ */
+const SPEECH_MODE: "browser" | "cloud" | "auto" = "browser";
+
 interface ScriptEvent {
   at: number;
   text: string;
@@ -261,7 +267,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       return;
     }
     setEngine("Starting");
-    const speech = createSpeech("auto", { lang: "en-NG", onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
+    const speech = createSpeech(SPEECH_MODE, { lang: "en-NG", onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
     void speech.start();
     return () => speech.stop();
   }, [source, vocabKey]);
@@ -429,6 +435,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Live transcript</p>
         {transcriptList}
       </div>
+      {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
       {problem && <p role="alert" className="text-warn">{problem}</p>}
     </div>
   );

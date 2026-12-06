@@ -62,6 +62,7 @@ async function toSlide(r: AiSlide): Promise<Slide> {
     reference: r.reference,
     source: r.source,
     cues: r.cues,
+    notes: r.notes,
   };
   if (slide.layout === "scripture") await fillVerse(slide);
   return slide;

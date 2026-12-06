@@ -67,3 +67,46 @@ test("a close call asks for help instead of guessing", () => {
   assert.ok(["unclear", "main", "stay"].includes(d.type));
   assert.notEqual(d.type, "aux");
 });
+
+test("follows the speaker's own notes, not just the slide words", () => {
+  const withNotes = [
+    { id: "t", kind: "main", layout: "title", heading: "Research Report" },
+    { id: "ov", kind: "main", layout: "section", heading: "Purpose", notes: "In the overview we explain why LivoCue exists and who it is for", cues: ["why we built it"] },
+    { id: "lit", kind: "main", layout: "list", heading: "Existing tools", notes: "Pewbeam and Rhema project verses but none follow the speaker", cues: ["other tools"] },
+    { id: "end", kind: "main", layout: "closing", heading: "Thank you" },
+  ];
+  const m = new Matcher(withNotes);
+  let d = m.push("let us take a look at the overview", 10_000, 0);
+  if (d.type === "stay") d = m.push("in the overview we explain why it exists", 14_000, 0);
+  assert.equal(d.type, "main");
+  assert.equal(d.index, 1);
+});
+
+test("a misheard word still finds its slide", () => {
+  const m = new Matcher([
+    { id: "t", kind: "main", layout: "title", heading: "Research Report" },
+    { id: "p", kind: "main", layout: "statement", heading: "Pewbeam and Rhema", notes: "Pewbeam projects scripture for worship services" },
+    { id: "x", kind: "main", layout: "statement", heading: "Embeddings", notes: "Lightweight embeddings outperform large language models" },
+    { id: "end", kind: "main", layout: "closing", heading: "Thank you" },
+  ]);
+  let d = m.push("next we have lightwate embedings that outperform the models", 10_000, 0);
+  if (d.type === "stay") d = m.push("lightwait embeding beat the large language model", 14_000, 0);
+  assert.equal(d.type, "main");
+  assert.equal(d.index, 2);
+});
+
+test("long off-script talk follows the setting", () => {
+  const deck2 = [
+    { id: "t", kind: "main", layout: "title", heading: "Quarterly Review" },
+    { id: "a", kind: "main", layout: "statement", heading: "Revenue grew", notes: "revenue growth office customers" },
+    { id: "end", kind: "main", layout: "closing", heading: "Thank you" },
+  ];
+  const chat = "my cousin bought a new motorbike yesterday and rode it past the market";
+  const m = new Matcher(deck2);
+  m.push(chat, 1000, 1, { whenNothingMatches: "title" });
+  const d = m.push(chat + " again", 40_000, 1, { whenNothingMatches: "title" });
+  assert.equal(d.type, "offscript");
+  const k = new Matcher(deck2);
+  k.push(chat, 1000, 1, { whenNothingMatches: "keep" });
+  assert.equal(k.push(chat + " again", 40_000, 1, { whenNothingMatches: "keep" }).type, "stay");
+});

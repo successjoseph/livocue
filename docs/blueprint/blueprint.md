@@ -85,7 +85,7 @@ AI calls during a presentation are rate limited per session.
 | Document reading | Built. PDF, Word and text files are read in the browser, nothing uploaded for this step |
 | Slide preparation | Built. Groq `openai/gpt-oss-120b` through `/api/ai`, signed-in accounts only. The demo account uses the simple local builder ([0014](adr/0014-ai-preparation-on-the-server-with-groq.md)) |
 | Scripture parser | Built and tested ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) |
-| Scripture library | Code ready. The file `/bible/kjv.json` and the translation are not chosen yet. Until then scripture slides show the reference only |
+| Scripture library | Built. King James Version (public domain) in `public/bible/kjv.json`, loaded in the browser and kept in the offline cache plan |
 | Live matcher | Built, on the device, using word scoring. Embeddings and a vector store are not built |
 | Speech-to-text | Built: on-device Chrome recognition, a cloud Whisper engine on a Hugging Face Space, and Auto with fallback ([0013](adr/0013-speech-engines-and-offline-fallback.md)). Tested with a microphone in the lab only |
 | Summaries and action items | Written by the AI from the real transcript, with a plain fallback |
@@ -106,7 +106,6 @@ The research report in the project files supports these choices for the live mat
 
 | Question | Owner | Needed by |
 |---|---|---|
-| Scripture translation and its licence | Team | Phase 1 |
 | Embedding model and vector store, and whether word scoring is enough | Engineering | Phase 1 |
 | Desktop shell, or Chrome tab with Document Picture-in-Picture and a Safari fallback | Engineering | Phase 2 |
 | Rate limits for `/api/transcribe` | Engineering | Before public launch |

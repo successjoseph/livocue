@@ -69,7 +69,7 @@ export function Settings() {
           <section className="space-y-4 rounded-2xl border border-line bg-surface p-6" aria-labelledby="account">
             <h2 id="account" className="text-sm font-medium">Account</h2>
             <Field label="Full name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-            <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={!user?.demo} aria-readonly={!user?.demo} className={user?.demo ? "" : "opacity-70"} /></Field>
           </section>
 
           <section className="rounded-2xl border border-line bg-surface p-6">

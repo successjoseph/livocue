@@ -1,6 +1,7 @@
 import { ChevronLeft, History, Home, Layers, LogOut, Settings as Cog } from "lucide-react";
 import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router-dom";
 import { initials } from "../lib/format";
+import { useAuth } from "../lib/auth";
 import { useStore } from "../lib/store";
 import { PLAN } from "../lib/types";
 import { Logo } from "./Brand";
@@ -19,7 +20,8 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 export function AppShell() {
-  const { user, signOut, presentations } = useStore();
+  const { user, presentations } = useStore();
+  const { signOut } = useAuth();
   const navigate = useNavigate();
   // The plan limit is per presentation, so the meter shows the most recent one.
   const shown = Math.min(presentations[0]?.files.length ?? 0, PLAN.maxFiles);
@@ -66,8 +68,7 @@ export function AppShell() {
             </div>
             <button
               onClick={() => {
-                signOut();
-                navigate("/login");
+                void signOut().then(() => navigate("/login"));
               }}
               aria-label="Sign out"
               className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-ink"

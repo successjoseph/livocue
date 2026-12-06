@@ -62,6 +62,8 @@ export interface SessionRecord {
 export interface User {
   name: string;
   email: string;
+  /** True for the built-in demo account, which is never sent to Firebase. */
+  demo?: boolean;
 }
 
 export interface Settings {

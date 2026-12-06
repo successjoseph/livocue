@@ -9,6 +9,11 @@ declare const process: { env: Record<string, string | undefined> };
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
+/** Environment values pasted into a dashboard often carry spaces, newlines or quotes. */
+function clean(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^["']|["']$/g, "").trim();
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
@@ -48,7 +53,7 @@ export function parseGradioEvents(stream: string): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const space = process.env.HF_SPACE;
+  const space = clean(process.env.HF_SPACE);
   if (!space) return json({ error: "not-configured" }, 500);
 
   const auth = request.headers.get("authorization");
@@ -69,13 +74,14 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const base = spaceBase(space);
-  const headers: Record<string, string> = process.env.HF_TOKEN ? { Authorization: `Bearer ${process.env.HF_TOKEN}` } : {};
+  const token = clean(process.env.HF_TOKEN);
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   try {
     const form = new FormData();
     form.append("files", new Blob([audio], { type: "audio/wav" }), "clip.wav");
     const up = await fetch(`${base}/gradio_api/upload`, { method: "POST", headers, body: form });
-    if (!up.ok) throw new Error(`Upload failed (${up.status})`);
+    if (!up.ok) throw new Error(`Upload failed (${up.status}${token ? "" : ", no token set"})`);
     const [path] = (await up.json()) as string[];
     if (!path) throw new Error("Upload returned no path");
 

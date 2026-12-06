@@ -34,3 +34,7 @@ Use this to test the whole workflow. Upload `community-health-symposium-notes.do
 - A misheard word does not stop the match.
 - Scripture slides appear when the reference is said, then return.
 - No slide jumps while you are speaking about the current one.
+
+## Quick version (2 to 3 minutes)
+
+`quick-test-notes.docx` (or `.md`) is a short script with four sections: welcome, three programmes with a list and four town names, the science words (biology, chemistry, computing), and a closing with a quote and four scripture references. Build a deck from it and read it straight through, then try one detour and one jump back.

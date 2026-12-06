@@ -30,7 +30,7 @@
 - [x] Scripture reference parser (spoken and written references, number words, sound-alike names)
 - [x] Scripture Reference Library: `public/bible/kjv.json`, King James Version, all 66 books and 31,102 verses
 - [x] Live matcher on the device: word scoring, thresholds, cooldown, closing rule, quotes (decision record 0015)
-- [ ] Embeddings and vector store for the matcher (word scoring is used for now)
+- [x] VEC-01 Embeddings and on-device vector store: built (Transformers.js, all-MiniLM-L6-v2, in a worker, vectors saved in IndexedDB), blended with word scoring. Not yet checked with the real model in a live talk
 - [x] AI for unclear cases and for session summaries
 - [x] Live speech-to-text: on-device Chrome recognition, cloud Whisper large-v3-turbo on a Hugging Face Space, and Auto with fallback (decision record 0013)
 - [x] Speech lab at `/lab/speech` (demo mode only) for comparing engines

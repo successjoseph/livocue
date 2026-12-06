@@ -45,6 +45,16 @@ class UpstreamError extends Error {
 
 /** One chat call that must answer in JSON. */
 async function askJson(system: string, user: string, maxTokens: number): Promise<Json> {
+  // One quiet retry: a busy or malformed first answer should not make the user start over.
+  try {
+    return await askJsonOnce(system, user, maxTokens);
+  } catch (e) {
+    if (e instanceof UpstreamError && (e.status === 502 || e.status === 429)) return askJsonOnce(system, user, maxTokens);
+    throw e;
+  }
+}
+
+async function askJsonOnce(system: string, user: string, maxTokens: number): Promise<Json> {
   const key = clean(process.env.GROQ_API_KEY);
   if (!key) throw new UpstreamError(500, "not-configured");
   const base = clean(process.env.GROQ_BASE_URL) || "https://api.groq.com/openai/v1";
@@ -101,7 +111,7 @@ Shape:
 Rules:
 - "main" slides follow the talk in order. The first main slide is layout "title" and the last is layout "closing". Use 6 to 18 main slides, fewer for short notes.
 - "aux" slides are shown only when the speaker refers to them: layout "quote" for quotations and layout "scripture" for Bible verses.
-- Quotes: copy the words exactly as they appear in the notes. Never write a quotation yourself. Only include an author the notes give; otherwise leave author empty.
+- Quotes: the heading of a quote slide is the full quotation, at least 4 words, never a label such as "Our founder". Copy the words exactly as they appear in the notes. Never write a quotation yourself. Only include an author the notes give; otherwise leave author empty.
 - Scripture: give only the "reference" (book chapter:verse, or a range). Leave "heading" as an empty string. The verse text is filled in later from a Bible library, so never write verse text yourself.
 - Headings are short (under 12 words). Do not invent facts, numbers or names that are not in the notes.
 - "notes" is the part of the notes this slide is about, copied word for word (trim to the most relevant sentences). The speaker mostly talks from the notes, so this is what the live matcher listens for. Every main slide needs notes, including the title and closing slides (use the opening and closing lines of the notes).
@@ -151,6 +161,47 @@ function sanitiseSlides(raw: unknown, files: string[]): Json[] {
   return out;
 }
 
+/**
+ * A quote slide must hold a real quotation from the notes (at least 4 words). The AI sometimes puts a
+ * label such as "Our founder" in the heading. Try its text field, then a quoted passage from the notes,
+ * and drop the slide if neither works. Quoted passages the AI missed are added.
+ */
+function repairQuotes(slides: Json[], notes: string, files: string[]): Json[] {
+  const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const source = letters(notes);
+  const wordCount = (t: string) => letters(t).split(" ").filter(Boolean).length;
+  const valid = (t: string) => wordCount(t) >= 4 && source.includes(letters(t));
+  const quoted = [...notes.matchAll(/["“]([^"”]{15,400})["”]/g)].map((m) => m[1]!.trim()).filter(valid);
+  const used = new Set<string>();
+  const out: Json[] = [];
+  for (const s of slides) {
+    if (s.layout !== "quote") {
+      out.push(s);
+      continue;
+    }
+    const heading = String(s.heading ?? "");
+    const text = String(s.text ?? "");
+    if (valid(heading)) used.add(letters(heading));
+    else if (valid(text)) {
+      s.heading = text;
+      delete s.text;
+      used.add(letters(text));
+    } else {
+      const spare = quoted.find((q) => !used.has(letters(q)));
+      if (!spare) continue;
+      s.heading = spare;
+      used.add(letters(spare));
+    }
+    out.push(s);
+  }
+  for (const q of quoted) {
+    if (used.has(letters(q))) continue;
+    used.add(letters(q));
+    out.push({ kind: "aux", layout: "quote", heading: q.slice(0, 300), variant: "centred", cues: [], needsAttribution: true, source: files[0] });
+  }
+  return out;
+}
+
 async function prepare(body: Json): Promise<Response> {
   const text = typeof body.text === "string" ? body.text.slice(0, 60_000) : "";
   if (text.trim().length < 20) return reply({ error: "no-text" }, 400);
@@ -160,7 +211,7 @@ async function prepare(body: Json): Promise<Response> {
   // A quotation must appear in the notes. Anything the AI made up is dropped.
   const letters = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const source = letters(text);
-  const slides = sanitiseSlides(result.slides, files).filter((s) => s.layout !== "quote" || source.includes(letters(String(s.heading))));
+  const slides = repairQuotes(sanitiseSlides(result.slides, files), text, files);
   if (slides.filter((s) => s.kind === "main").length < 2) return reply({ error: "bad-output" }, 502);
   return reply({ category: str(result.category, 60) || "Presentation", slides });
 }
@@ -198,7 +249,7 @@ async function summarize(body: Json): Promise<Response> {
 // ---------------------------------------------------------------------------------------------
 
 /** Exposed for tests only. */
-export const _internal = { prepare, match, summarize };
+export const _internal = { prepare, match, summarize, repairQuotes };
 
 export async function POST(request: Request): Promise<Response> {
   if (!(await signedIn(request))) return reply({ error: "unauthorized" }, 401);

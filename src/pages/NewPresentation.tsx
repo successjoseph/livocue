@@ -25,6 +25,8 @@ interface Item {
 
 const ext = (name: string) => name.slice(name.lastIndexOf(".")).toLowerCase();
 const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+/** Small files show in KB, so a 38 KB file does not read as 0.0 MB. */
+const sizeLabel = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${mb(n)} MB`);
 const stem = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
 
 export function NewPresentation() {
@@ -255,7 +257,7 @@ export function NewPresentation() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px]">{i.name}</p>
                         <p className={`text-[11px] ${i.status === "error" ? "text-bad" : "text-muted"}`}>
-                          {i.status === "error" ? i.error : i.status === "processing" ? `${mb(i.size)} MB · Reading text` : `${mb(i.size)} MB`}
+                          {i.status === "error" ? i.error : i.status === "processing" ? `${sizeLabel(i.size)} · Reading text` : sizeLabel(i.size)}
                         </p>
                       </div>
                       {i.status === "ready" && <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs"><Check className="size-3 text-ok" aria-hidden />Ready</span>}

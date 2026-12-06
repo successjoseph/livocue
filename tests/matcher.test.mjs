@@ -110,3 +110,25 @@ test("long off-script talk follows the setting", () => {
   k.push(chat, 1000, 1, { whenNothingMatches: "keep" });
   assert.equal(k.push(chat + " again", 40_000, 1, { whenNothingMatches: "keep" }).type, "stay");
 });
+
+test("a misheard scripture number still shows the deck's passage", () => {
+  const m = make();
+  const d = m.push("we read psalm chapter twenty four verse one to three", 8000, 1);
+  assert.deepEqual([d.type, d.slideId], ["aux", "ps"]);
+});
+
+test("grey interim speech can move the slide before the phrase ends", () => {
+  const m = make();
+  let d = m.push("our delivery network riders in lagos", 10_000, 0, { interim: true });
+  if (d.type === "stay") d = m.push("our delivery network riders in lagos and hubs in abuja", 10_800, 0, { interim: true });
+  assert.equal(d.type, "main");
+  assert.equal(d.index, 2);
+});
+
+test("leaving the closing slide is easier than a normal jump", () => {
+  const m = make();
+  let d = m.push("let me go back to the delivery network and the riders", 20_000, 4);
+  if (d.type === "stay") d = m.push("the riders in lagos and delivery hubs", 24_000, 4);
+  assert.equal(d.type, "main");
+  assert.equal(d.index, 2);
+});

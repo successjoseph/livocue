@@ -8,6 +8,7 @@ import { aiAvailable, aiMatch, aiSummarize } from "../lib/ai";
 import { openDisplayChannel } from "../lib/channel";
 import { mmss } from "../lib/format";
 import { Matcher, type Decision } from "../lib/matcher";
+import { buildDeckIndex, onEmbedStatus, type EmbedStatus } from "../lib/embeddings";
 import { openPip, pipSupported } from "../lib/pip";
 import { fillVerse } from "../lib/prepare";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
@@ -123,6 +124,11 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   // The talk fills this tab as an overlay, and the controls float in a Picture-in-Picture window.
   // Where the browser has no Picture-in-Picture, the overlay stays off and the controls stay here.
   const canPip = useMemo(() => pipSupported(), []);
+  // Meaning-based matching: the deck is embedded on the device, and speech is scored against it.
+  const [meaning, setMeaning] = useState<EmbedStatus>("idle");
+  const semantic = useRef<{ scores: number[]; at: number } | null>(null);
+  const semanticIndex = useRef<Awaited<ReturnType<typeof buildDeckIndex>>>(null);
+  const semanticBusy = useRef(false);
   const [stage, setStage] = useState(canPip);
   const [pip, setPip] = useState<Window | null>(null);
   const pipRef = useRef<Window | null>(null);
@@ -187,7 +193,20 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   /** Speech has been understood. Decide what it means for the screen. */
   const onSpeech = useCallback(
     (e: SpeechEvent) => {
-      if (e.kind === "interim") return setInterim(e.text);
+      if (e.kind === "interim") {
+        setInterim(e.text);
+        // The grey text is used too, so a slide can follow the speaker without waiting for a pause.
+        const { mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
+        if (!e.text || !follow || paused > 0) return;
+        const d = matcher.push(e.text, Date.now(), idx, { interim: true, semantic: meaningScores() });
+        refreshMeaning();
+        if (d.type === "main") showMain(d.index, d.why);
+        else if (d.type === "aux") {
+          const target = deck.slides.find((s) => s.id === d.slideId);
+          if (target) showAux(target, d.why);
+        }
+        return;
+      }
       if (e.kind === "note") {
         if (/cloud engine\./i.test(e.text) && /^Using/.test(e.text)) setEngine("Cloud");
         else if (/^Using on-device/.test(e.text)) setEngine("On-device");
@@ -204,7 +223,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       setInterim("");
       const { sec: t, mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
       const canMove = follow && paused === 0;
-      const d: Decision = matcher.push(e.text, Date.now(), idx, { whenNothingMatches: settings.whenNothingMatches });
+      const d: Decision = matcher.push(e.text, Date.now(), idx, { whenNothingMatches: settings.whenNothingMatches, semantic: meaningScores() });
+      refreshMeaning();
       let slideLabel: string | undefined;
       let quote = false;
 
@@ -304,6 +324,41 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     const s = mains[index];
     if (s) shown.current.add(s.id);
   }, [mains, matcher, settings.pauseAfterManualSeconds]);
+
+  useEffect(() => {
+    let dead = false;
+    const off = onEmbedStatus(setMeaning);
+    void buildDeckIndex(deck.slides).then((idx) => {
+      if (!dead) semanticIndex.current = idx;
+    });
+    return () => {
+      dead = true;
+      off();
+    };
+  }, [deck.slides]);
+
+  /** Scores the recent speech against the deck in the background. The next phrase uses the result. */
+  const refreshMeaning = useCallback(() => {
+    const idx = semanticIndex.current;
+    if (!idx || semanticBusy.current) return;
+    const speech = matcher.recentSpeech(Date.now());
+    if (!speech) return;
+    semanticBusy.current = true;
+    void idx
+      .scores(speech)
+      .then((scores) => {
+        semantic.current = { scores, at: Date.now() };
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        semanticBusy.current = false;
+      });
+  }, [matcher]);
+
+  const meaningScores = () => {
+    const s = semantic.current;
+    return s && Date.now() - s.at < 8000 ? s.scores : undefined;
+  };
 
   const openControls = useCallback(async () => {
     if (pipRef.current) return;
@@ -405,6 +460,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />Live {mmss(sec)}</span>
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}><span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}</span>
         <span className="text-muted">Speech: {engine}</span>
+        <span className="text-muted">Matching: {meaning === "ready" ? "words + meaning" : meaning === "failed" ? "words only" : "words"}</span>
       </div>
       <div className={`overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
         {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
@@ -467,6 +523,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
           <span className="flex h-3.5 items-end gap-0.5" aria-hidden>{bars.map((h, i) => <span key={i} className="w-0.5 rounded bg-ok" style={{ height: `${h * 100}%` }} />)}</span>
         </span>
         <span className="text-muted">Speech: {engine}</span>
+        <span className="text-muted">Matching: {meaning === "ready" ? "words + meaning" : meaning === "loading" ? "words (meaning loading)" : meaning === "failed" ? "words only" : "words"}</span>
         <span className="font-medium">{deck.title}</span>
         <div className="ml-auto flex items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-muted">

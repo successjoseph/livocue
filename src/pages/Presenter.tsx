@@ -14,7 +14,7 @@ import { openPip, pipSupported } from "../lib/pip";
 import { fillVerse } from "../lib/prepare";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
-import { buildScript as buildDeckScript, firstTokenOfSlide } from "../lib/script";
+import { buildScript as buildDeckScript } from "../lib/script";
 import { createSpeech } from "../lib/speechEngine";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
@@ -114,6 +114,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const target = useRef({ index: -1, count: 0 });
   const offSince = useRef(0);
   const returned = useRef(false);
+  // After the presenter moves a slide by hand it stays put until the speaker reaches a different part of the script.
+  const override = useRef<{ speakerSlide: number } | null>(null);
   const mic = useMicrophone(settings.microphoneId);
 
   const [sec, setSec] = useState(0);
@@ -215,6 +217,13 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       }
       offSince.current = 0;
       returned.current = false;
+      if (override.current) {
+        if (st.slide === override.current.speakerSlide) {
+          target.current = { index: -1, count: 0 };
+          return;
+        }
+        override.current = null;
+      }
       if (st.status !== "on" || !on || paused > 0 || auxShown || st.slide === idx) {
         target.current = { index: -1, count: 0 };
         return;
@@ -363,13 +372,9 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     matcher.noteMove(Date.now());
     const s = mains[index];
     if (s) shown.current.add(s.id);
-    // The script position goes with the slide, so the reader and the speaker stay together.
-    if (follower && model) {
-      follower.jumpTo(firstTokenOfSlide(model, index), Date.now());
-      spoken.current = [];
-      setFollow(follower.state());
-    }
-  }, [mains, matcher, settings.pauseAfterManualSeconds, follower, model]);
+    // The reader keeps following the speaker. The slide the presenter chose stays until the speaker moves on.
+    if (follower) override.current = { speakerSlide: follower.state().slide };
+  }, [mains, matcher, settings.pauseAfterManualSeconds, follower]);
 
   const openControls = useCallback(async () => {
     if (pipRef.current) return;

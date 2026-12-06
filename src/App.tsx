@@ -8,6 +8,7 @@ import { Presenter } from "./pages/Presenter";
 import { Review } from "./pages/Review";
 import { SessionSummary } from "./pages/SessionSummary";
 import { Settings } from "./pages/Settings";
+import { SpeechLab } from "./pages/SpeechLab";
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="sessions" element={<Sessions />} />
         <Route path="sessions/:id" element={<SessionSummary />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="lab/speech" element={<SpeechLab />} />
       </Route>
 
       <Route path="/new" element={<RequireAuth><NewPresentation /></RequireAuth>} />

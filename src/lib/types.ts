@@ -20,6 +20,10 @@ export interface Slide {
   reference?: string;
   variant: Variant;
   source?: string;
+  /** Short phrases the speaker is likely to say when this slide belongs on screen. Used by the live matcher. */
+  cues?: string[];
+  /** Scripture slides: true while the verse text has not been filled in from the Bible library. */
+  verseMissing?: boolean;
 }
 
 export interface Presentation {

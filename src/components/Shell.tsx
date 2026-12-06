@@ -1,4 +1,4 @@
-import { ChevronLeft, History, Home, Layers, LogOut, Settings as Cog } from "lucide-react";
+import { ChevronLeft, History, Home, Layers, LogOut, Mic, Settings as Cog } from "lucide-react";
 import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router-dom";
 import { initials } from "../lib/format";
 import { useAuth } from "../lib/auth";
@@ -12,6 +12,9 @@ const NAV = [
   { to: "/sessions", label: "Sessions", icon: History, end: false },
   { to: "/settings", label: "Settings", icon: Cog, end: false },
 ];
+
+/** Test bench shown only in demo mode. */
+const LAB = { to: "/lab/speech", label: "Speech lab", icon: Mic, end: false };
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user } = useStore();
@@ -33,7 +36,7 @@ export function AppShell() {
           <Logo />
         </div>
         <nav aria-label="Main" className="mt-3 flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {(user?.demo ? [...NAV, LAB] : NAV).map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

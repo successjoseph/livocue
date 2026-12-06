@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Brand";
-import { SlideView } from "../components/SlideView";
+import loginPhoto from "../assets/figma/auth-login.jpg";
+import registerPhoto from "../assets/figma/auth-register.jpg";
 import { Button, Field, Input } from "../components/ui";
-import { q4Slides } from "../lib/mockData";
 import { useStore } from "../lib/store";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -13,16 +13,13 @@ function nameFromEmail(email: string): string {
   return local.split(/[._-]+/).filter(Boolean).map((p) => p[0]!.toUpperCase() + p.slice(1)).join(" ") || "You";
 }
 
-function AuthLayout({ headline, body, children }: { headline: string; body: string; children: React.ReactNode }) {
+function AuthLayout({ headline, body, photo, children }: { headline: string; body: string; photo: string; children: React.ReactNode }) {
   return (
     <div className="grid h-full grid-cols-1 lg:grid-cols-[1.1fr_1fr]">
       <section className="relative hidden overflow-hidden bg-sidebar lg:block" aria-hidden="true">
-        <div className="absolute inset-0 grid place-items-center p-12 opacity-90">
-          <div className="w-full max-w-[640px] rotate-[-3deg] overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/10">
-            <SlideView slide={q4Slides[1]!} theme="chalk" />
-          </div>
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent" />
+        <img src={photo} alt="" className="absolute inset-0 size-full object-cover object-top" />
+        <div className="absolute inset-0 bg-gradient-to-t from-canvas/95 via-canvas/45 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-canvas/70 to-transparent" />
         <div className="absolute left-8 top-7"><Logo /></div>
         <div className="absolute inset-x-8 bottom-10">
           <div className="mb-4 h-0.5 w-10 rounded bg-gradient-to-r from-pink to-accent" />
@@ -58,7 +55,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout headline="Present like you rehearsed it." body="LivoCue listens while you speak and brings up the right slide, quote or verse at the right moment.">
+    <AuthLayout photo={loginPhoto} headline="Present like you rehearsed it." body="LivoCue listens while you speak and brings up the right slide, quote or verse at the right moment.">
       <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-1 text-sm text-muted">Sign in to prepare and present.</p>
       <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
@@ -94,7 +91,7 @@ export function Register() {
   }
 
   return (
-    <AuthLayout headline="Spend your time on the talk, not the slides." body="Drop in your notes. LivoCue builds the deck, then keeps up with you live.">
+    <AuthLayout photo={registerPhoto} headline="Spend your time on the talk, not the slides." body="Drop in your notes. LivoCue builds the deck, then keeps up with you live.">
       <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
       <p className="mt-1 text-sm text-muted">Free to start. No card needed.</p>
       <form onSubmit={submit} className="mt-7 space-y-4" noValidate>

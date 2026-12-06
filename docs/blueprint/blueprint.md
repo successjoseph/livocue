@@ -76,12 +76,35 @@ AI calls during a presentation are rate limited per session.
 | Local copy damaged | Restore from the cloud copy. |
 | Presentation window closed | Reopen from the presenter view. |
 
+## Current build
+
+| Part | State |
+|---|---|
+| Interface: sign-in, library, new presentation, review editor, presenter view, presentation window, session summary, settings | Built as a web app from the Figma design ([0011](adr/0011-web-frontend-stack.md)) |
+| Accounts and cloud copies | Built on Firebase ([0012](adr/0012-accounts-and-cloud-data-on-firebase.md)) |
+| Slide preparation | Stand-in: builds a deck from pasted text. No AI yet |
+| Document processing | Not built. PDF and Word are accepted but their text is not read |
+| Vector store, scripture library, live matcher | Not built |
+| Speech-to-text | Not built. The presenter view replays a scripted transcript from the deck |
+| Summaries and action items | Derived from the scripted transcript, not written by AI |
+| Desktop shell and local store | Not built |
+
+## Research input
+
+The research report in the project files supports these choices for the live matcher. They are recommendations for the team to confirm, not rules.
+
+- Match on the device with embeddings first. Call an AI model only for unclear cases. Lightweight embeddings scored best in the study that compared them, and an AI model misread everyday remarks as the end of a talk.
+- Use conservative thresholds and a cooldown, because a wrong jump is seen by the whole room.
+- Treat closing detection as the riskiest rule. Give it the strictest threshold, and let the presenter's manual control always win.
+- Keep scripture in an offline library, never generated.
+- Test the chosen speech provider on the 66 Bible book names plus key terms from the deck. No public test set covers scripture speech, so the team builds a small one.
+
 ## Open questions
 
 | Question | Owner | Needed by |
 |---|---|---|
 | Scripture translation and its licence | Team | Phase 1 |
-| Technology choices for each layer in the requirements | Engineering | Phase 1 |
+| Technology choices for the remaining layers: document processing, vector store, speech provider, embedding model, AI preparation, desktop shell. Frontend and cloud service are proposed in 0011 and 0012 | Engineering | Phase 1 |
 | Speech provider and embedding model | Engineering | Phase 1 |
 | Number of templates in the first release | Design | Phase 1 |
 | Research findings on existing tools and the gap this fills | Research | Phase 1 |

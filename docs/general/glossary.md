@@ -28,3 +28,4 @@ Keep this in step with the requirements and the blueprint.
 | **Scripture Reference Library** | The on-device scripture dataset, looked up by book, chapter and verse. |
 | **Plan limits** | The file size and file count allowed for a free or paid account. |
 | **Off script** | Speech that matches no slide. |
+| **Demo mode** | A local account with sample presentations, opened from the sign-in screens, for showing the app without a real account. |

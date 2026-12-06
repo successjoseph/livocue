@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { initializeFirestore } from "firebase/firestore";
 import { GoogleAuthProvider, getAuth } from "firebase/auth";
 
 const env = import.meta.env;
@@ -14,5 +15,9 @@ const config = {
 /** False when the Firebase settings are missing, so the app can still run in demo mode. */
 export const authConfigured = Boolean(config.apiKey && config.projectId);
 
-export const auth = authConfigured ? getAuth(initializeApp(config)) : null;
+const app = authConfigured ? initializeApp(config) : null;
+
+export const auth = app ? getAuth(app) : null;
+/** Optional fields left undefined on a slide are dropped instead of rejected. */
+export const db = app ? initializeFirestore(app, { ignoreUndefinedProperties: true }) : null;
 export const googleProvider = new GoogleAuthProvider();

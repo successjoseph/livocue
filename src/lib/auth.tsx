@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) return;
     return onAuthStateChanged(auth, (fb) => {
       if (fb) {
-        signIn({ name: fb.displayName || fb.email?.split("@")[0] || "You", email: fb.email ?? "" });
+        signIn({ name: fb.displayName || fb.email?.split("@")[0] || "You", email: fb.email ?? "", uid: fb.uid });
       } else if (!userRef.current?.demo) {
         clearUser();
       }
@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) throw { code: "auth/configuration-not-found" };
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
-    signIn({ name, email });
+    signIn({ name, email, uid: cred.user.uid });
   }, [signIn]);
 
   const signInGoogle = useCallback(async () => {

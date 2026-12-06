@@ -6,7 +6,14 @@ import { env, pipeline } from "@huggingface/transformers";
  * The model files are downloaded once, then kept by the browser and used offline.
  */
 
-env.allowLocalModels = false;
+// Everything is served by this site, so the first run needs no other host and works offline.
+env.allowRemoteModels = false;
+env.allowLocalModels = true;
+env.localModelPath = "/models/";
+const wasm = env.backends.onnx.wasm;
+if (wasm) {
+  wasm.wasmPaths = { mjs: "/ort/ort-wasm-simd-threaded.mjs", wasm: "/ort/ort-wasm-simd-threaded.wasm" };
+}
 
 type Request = { id: number; texts: string[]; model: string };
 let extractor: ((texts: string[], opts: Record<string, unknown>) => Promise<{ data: Float32Array; dims: number[] }>) | null = null;

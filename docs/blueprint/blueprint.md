@@ -106,7 +106,6 @@ The research report in the project files supports these choices for the live mat
 
 | Question | Owner | Needed by |
 |---|---|---|
-| Whether to host the embedding model and its runtime files ourselves, for first-run offline use | Engineering | Phase 2 |
 | Desktop shell, or Chrome tab with Document Picture-in-Picture and a Safari fallback | Engineering | Phase 2 |
 | Rate limits for `/api/transcribe` | Engineering | Before public launch |
 | Number of templates in the first release | Design | Phase 1 |

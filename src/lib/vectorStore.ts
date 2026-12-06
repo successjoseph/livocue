@@ -54,5 +54,5 @@ export class VectorStore {
   }
 }
 
-/** Turns a similarity into a 0 to 1 strength. Unrelated text sits near 0.1, a close paraphrase above 0.6. */
-export const strength = (similarity: number): number => Math.max(0, Math.min(1, (similarity - 0.25) / 0.4));
+/** Turns a similarity into a 0 to 1 strength. In a test with the real model, unrelated text scored about 0.12, a related sentence 0.37 and a close paraphrase 0.52. */
+export const strength = (similarity: number): number => Math.max(0, Math.min(1, (similarity - 0.2) / 0.35));

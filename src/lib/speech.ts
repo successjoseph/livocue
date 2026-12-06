@@ -62,7 +62,7 @@ export function speechSupport() {
 }
 
 /** If no result or speech event arrives for this long while running, restart quietly. */
-const STALL_MS = 12_000;
+const STALL_MS = 60_000; // pauses in a talk are normal, so only a long silence counts as a stall
 
 export class SpeechSession {
   private rec: Recognition | null = null;
@@ -124,7 +124,7 @@ export class SpeechSession {
       const Phrase = (window as unknown as { SpeechRecognitionPhrase?: new (text: string, boost?: number) => unknown }).SpeechRecognitionPhrase;
       if (Phrase && "phrases" in rec) {
         try {
-          rec.phrases = this.opts.phrases.map((p) => new Phrase(p, 5));
+          rec.phrases = this.opts.phrases.map((p) => new Phrase(p, 1));
         } catch (e) {
           this.emit({ kind: "note", text: `Phrase hints were rejected: ${(e as Error).message}` });
         }
@@ -145,8 +145,10 @@ export class SpeechSession {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i]!;
         const alt = r[0]!;
-        if (r.isFinal) this.emit({ kind: "final", text: alt.transcript.trim(), confidence: alt.confidence });
-        else this.emit({ kind: "interim", text: alt.transcript.trim() });
+        // The engine sometimes leaks its own sentence markers, such as "</S>".
+        const text = alt.transcript.replace(/<\/?s>/gi, " ").replace(/\s+/g, " ").trim();
+        if (r.isFinal) this.emit({ kind: "final", text, confidence: alt.confidence });
+        else this.emit({ kind: "interim", text });
       }
     };
     rec.onerror = (e) => {

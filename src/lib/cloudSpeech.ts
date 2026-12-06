@@ -150,25 +150,46 @@ export class CloudSession {
     }
     const wav = encodeWav(downsample(joined, rate));
     const at = Date.now() - this.startedAt;
-    this.chain = this.chain.then(() => this.send(wav, at));
+    // Clips upload at the same time so one slow clip does not hold up the rest. Results are
+    // still shown in the order they were spoken.
+    const result = this.request(wav);
+    this.chain = this.chain.then(() => this.show(result, at));
   }
 
-  private async send(wav: ArrayBuffer, at: number) {
-    try {
-      const headers: Record<string, string> = { "Content-Type": "audio/wav" };
-      if (this.opts.phrases.length) headers["x-prompt"] = encodeURIComponent(this.opts.phrases.join(", "));
-      const token = await auth?.currentUser?.getIdToken();
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch("/api/transcribe", { method: "POST", headers, body: wav });
-      if (!res.ok) throw new Error(`status ${res.status}`);
-      const { text } = (await res.json()) as { text: string };
-      this.fails = 0;
-      if (text?.trim()) this.emit({ kind: "final", text: text.trim(), confidence: 1 });
-      else this.emit({ kind: "note", text: `Clip at ${Math.round(at / 1000)}s had no speech.` });
-    } catch (e) {
+  private request(wav: ArrayBuffer): Promise<{ text?: string; took: string; error?: string }> {
+    const sentAt = Date.now();
+    const took = () => ((Date.now() - sentAt) / 1000).toFixed(1);
+    return (async () => {
+      try {
+        const headers: Record<string, string> = { "Content-Type": "audio/wav" };
+        if (this.opts.phrases.length) headers["x-prompt"] = encodeURIComponent(this.opts.phrases.join(", "));
+        const token = await auth?.currentUser?.getIdToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch("/api/transcribe", { method: "POST", headers, body: wav });
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        const { text } = (await res.json()) as { text: string };
+        return { text, took: took() };
+      } catch (e) {
+        return { took: took(), error: (e as Error).message };
+      }
+    })();
+  }
+
+  private async show(pending: ReturnType<CloudSession["request"]>, at: number) {
+    const r = await pending;
+    const secs = `${Math.round(at / 1000)}s`;
+    if (r.error !== undefined) {
       this.fails++;
-      this.emit({ kind: "note", text: `Cloud engine failed: ${(e as Error).message}` });
+      this.emit({ kind: "note", text: `Cloud engine failed: ${r.error}` });
       if (this.fails >= FAILS_BEFORE_GIVING_UP && this.wanted) this.emit({ kind: "error", error: "cloud-failed" });
+      return;
     }
+    this.fails = 0;
+    // Whisper sometimes writes a run of dots or other symbols for noise. That is not speech.
+    const letters = (r.text ?? "").replace(/[^\p{L}\p{N}]/gu, "");
+    if (letters.length >= 2) {
+      this.emit({ kind: "final", text: (r.text ?? "").trim(), confidence: 1 });
+      this.emit({ kind: "note", text: `Clip at ${secs} transcribed in ${r.took}s.` });
+    } else this.emit({ kind: "note", text: `Clip at ${secs} had no speech (${r.took}s).` });
   }
 }

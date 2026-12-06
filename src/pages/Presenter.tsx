@@ -1,5 +1,6 @@
-import { ChevronLeft, ChevronRight, EyeOff, MonitorUp, Quote, Square } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { SlideView } from "../components/SlideView";
 import { Button } from "../components/ui";
@@ -7,6 +8,7 @@ import { aiAvailable, aiMatch, aiSummarize } from "../lib/ai";
 import { openDisplayChannel } from "../lib/channel";
 import { mmss } from "../lib/format";
 import { Matcher, type Decision } from "../lib/matcher";
+import { openPip, pipSupported } from "../lib/pip";
 import { fillVerse } from "../lib/prepare";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
@@ -112,6 +114,12 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const [problem, setProblem] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = useRef(new Set<string>([mains[0]?.id ?? ""]));
+  // The talk fills this tab as an overlay, and the controls float in a Picture-in-Picture window.
+  // Where the browser has no Picture-in-Picture, the overlay stays off and the controls stay here.
+  const canPip = useMemo(() => pipSupported(), []);
+  const [stage, setStage] = useState(canPip);
+  const [pip, setPip] = useState<Window | null>(null);
+  const pipRef = useRef<Window | null>(null);
 
   const current = aux ?? mains[mainIdx] ?? mains[0]!;
   const next = mains[mainIdx + 1];
@@ -291,6 +299,31 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     if (s) shown.current.add(s.id);
   }, [mains, matcher, settings.pauseAfterManualSeconds]);
 
+  const openControls = useCallback(async () => {
+    if (pipRef.current) return;
+    try {
+      const win = await openPip();
+      pipRef.current = win;
+      win.addEventListener("pagehide", () => {
+        pipRef.current = null;
+        setPip(null);
+      });
+      setPip(win);
+    } catch {
+      /* The browser wants a click first. The overlay shows a button for it. */
+    }
+  }, []);
+
+  function leaveStage() {
+    setStage(false);
+    pipRef.current?.close();
+  }
+
+  useEffect(() => {
+    if (canPip) void openControls();
+    return () => pipRef.current?.close();
+  }, [canPip, openControls]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
@@ -298,10 +331,16 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); manual(mainIdx + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); manual(mainIdx - 1); }
       else if (e.key.toLowerCase() === "b") setBlank((b) => !b);
+      else if (e.key === "Escape" && stage) leaveStage();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [manual, mainIdx]);
+    pip?.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      pip?.removeEventListener("keydown", onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manual, mainIdx, pip, stage]);
 
   async function end() {
     setSaving(true);
@@ -338,11 +377,82 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     navigate(`/sessions/${record.id}`, { replace: true });
   }
 
+  const transcriptList = (
+    <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto text-[13px]" aria-live="polite">
+      {lines.map((l, i) => (
+        <li key={i} className={`flex gap-3 ${l.slideLabel ? "rounded-md bg-surface-2 px-2 py-1.5" : ""}`}>
+          <span className="shrink-0 text-[11px] text-faint">{l.t}</span>
+          <span>{l.text}{l.slideLabel && <span className="mt-1 block text-[11px] text-accent">{l.slideLabel}</span>}</span>
+        </li>
+      ))}
+      {interim && <li className="pl-9 text-muted">{interim}</li>}
+      <li className="flex items-center gap-2 text-xs text-faint"><span className="size-1.5 rounded-full bg-bad" aria-hidden />Listening…</li>
+    </ol>
+  );
+
   const micLabel = mic.state === "on" ? "Mic on" : mic.state === "denied" ? "Mic blocked" : mic.state === "requesting" ? "Mic starting" : "Mic off";
   const bars = [0.35, 0.7, 0.5, 0.9, 0.4].map((b) => Math.max(0.15, Math.min(1, b * (0.4 + mic.level * 1.4))));
 
+  const compact = (
+    <div className="flex h-screen flex-col gap-3 bg-sidebar p-3 text-xs text-ink">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />Live {mmss(sec)}</span>
+        <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}><span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}</span>
+        <span className="text-muted">Speech: {engine}</span>
+      </div>
+      <div className={`overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
+        {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+      </div>
+      {aux && <p className="text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</p>}
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="secondary" onClick={() => manual(mainIdx - 1)} aria-label="Previous slide"><ChevronLeft className="size-3.5" aria-hidden />Back</Button>
+        <Button size="sm" variant="primary" onClick={() => manual(mainIdx + 1)} aria-label="Next slide">Next<ChevronRight className="size-3.5" aria-hidden /></Button>
+        <span className="text-muted">Slide {mainIdx + 1} of {mains.length}</span>
+        <Button size="sm" variant="secondary" className="ml-auto" aria-pressed={blank} onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
+      </div>
+      <div className="flex items-center justify-between">
+        <label className="flex cursor-pointer items-center gap-2 text-muted">
+          <span>Auto-follow{pauseLeft > 0 ? ` paused ${pauseLeft}s` : ""}</span>
+          <button role="switch" aria-checked={auto} aria-label="Auto-follow" onClick={() => setAuto((a) => !a)} className={`h-5 w-9 rounded-full p-0.5 transition-colors ${auto ? "bg-accent" : "bg-surface-2"}`}>
+            <span className={`block size-4 rounded-full bg-white transition-transform ${auto ? "translate-x-4" : ""}`} />
+          </button>
+        </label>
+        <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
+      </div>
+      {next && (
+        <div>
+          <p className="mb-1 text-[11px] uppercase tracking-[0.12em] text-muted">Up next</p>
+          <div className="w-40 overflow-hidden rounded-md ring-1 ring-white/10"><SlideView slide={next} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3">
+        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Live transcript</p>
+        {transcriptList}
+      </div>
+      {problem && <p role="alert" className="text-warn">{problem}</p>}
+    </div>
+  );
+
   return (
     <div className="flex h-full flex-col">
+      {pip && createPortal(compact, pip.document.body)}
+      {stage && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black" role="dialog" aria-label="Presentation">
+          {blank ? null : (
+            <div className="w-full" style={{ maxWidth: "calc(100vh * 16 / 9)" }}>
+              <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+            </div>
+          )}
+          <button onClick={leaveStage} aria-label="Leave the presentation" title="Leave (Esc)" className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-white/10 text-white/60 opacity-40 transition hover:bg-white/20 hover:opacity-100">
+            <X className="size-4" aria-hidden />
+          </button>
+          {!pip && (
+            <button onClick={() => void openControls()} className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70 opacity-60 transition hover:bg-white/20 hover:opacity-100">
+              <PictureInPicture2 className="size-3.5" aria-hidden />Open controls
+            </button>
+          )}
+        </div>
+      )}
       <header className="flex h-12 shrink-0 items-center gap-5 border-b border-line px-5 text-xs">
         <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />Live {mmss(sec)}</span>
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}>
@@ -359,6 +469,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             </button>
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
+          {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
           <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", "popup,width=1280,height=720")}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
           <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
@@ -395,16 +506,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
                 ))}
               </span>
             </div>
-            <ol className="min-h-0 flex-1 space-y-3 overflow-y-auto text-[13px]" aria-live="polite">
-              {lines.map((l, i) => (
-                <li key={i} className={`flex gap-3 ${l.slideLabel ? "rounded-md bg-surface-2 px-2 py-1.5" : ""}`}>
-                  <span className="shrink-0 text-[11px] text-faint">{l.t}</span>
-                  <span>{l.text}{l.slideLabel && <span className="mt-1 block text-[11px] text-accent">{l.slideLabel}</span>}</span>
-                </li>
-              ))}
-              {interim && <li className="pl-9 text-muted">{interim}</li>}
-              <li className="flex items-center gap-2 text-xs text-faint"><span className="size-1.5 rounded-full bg-bad" aria-hidden />Listening…</li>
-            </ol>
+            {transcriptList}
           </div>
         </aside>
       </div>

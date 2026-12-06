@@ -48,7 +48,6 @@ export function Review() {
   }
 
   const present = () => {
-    window.open(`/window/${deck.id}`, "livocue-window", "popup,width=1280,height=720");
     navigate(`/p/${deck.id}/live`);
   };
 

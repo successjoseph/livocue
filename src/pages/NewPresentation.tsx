@@ -5,12 +5,13 @@ import { StageBar } from "../components/Shell";
 import { SlideView } from "../components/SlideView";
 import { Button, Field, Input, Segmented } from "../components/ui";
 import { q4Slides } from "../lib/mockData";
-import { prepareDeck } from "../lib/prepare";
+import { AiError, aiAvailable } from "../lib/ai";
+import { prepareDeck, prepareDeckAI } from "../lib/prepare";
+import { ReadError, readDocument } from "../lib/readDocument";
 import { useStore } from "../lib/store";
 import { PLAN, type Accent, type Theme, type Visuals } from "../lib/types";
 
 const ACCEPT = [".pdf", ".doc", ".docx", ".txt", ".md"];
-const TEXT_TYPES = [".txt", ".md"];
 
 interface Item {
   id: string;
@@ -45,6 +46,7 @@ export function NewPresentation() {
   const [visuals, setVisuals] = useState<Visuals>("illustrations");
   const [accent, setAccent] = useState<Accent>("valley-dusk");
   const [progress, setProgress] = useState(0);
+  const [prepError, setPrepError] = useState("");
 
   const suggested = items.find((i) => i.status === "ready")?.name;
   useEffect(() => {
@@ -67,16 +69,18 @@ export function NewPresentation() {
     for (const f of accepted) {
       const id = `${f.name}-${f.size}-${Math.random().toString(36).slice(2, 7)}`;
       setItems((cur) => [...cur, { id, name: f.name, size: f.size, status: "processing", progress: 8, text: "" }]);
-      const read = TEXT_TYPES.includes(ext(f.name)) ? f.text() : Promise.resolve("");
+      const read = readDocument(f);
       let p = 8;
       const timer = setInterval(() => {
-        p = Math.min(92, p + 14);
+        p = Math.min(92, p + 6);
         setItems((cur) => cur.map((i) => (i.id === id && i.status === "processing" ? { ...i, progress: p } : i)));
       }, 220);
-      Promise.all([read, new Promise((r) => setTimeout(r, 1100))])
+      Promise.all([read, new Promise((r) => setTimeout(r, 500))])
         .then(([text]) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "ready", progress: 100, text } : i))))
-        .catch(() =>
-          setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "error", error: "Couldn't read text from this file. Try a text-based PDF or Word file." } : i))),
+        .catch((e) =>
+          setItems((cur) =>
+            cur.map((i) => (i.id === id ? { ...i, status: "error", error: e instanceof ReadError ? e.message : "Couldn't read text from this file. Try a text-based PDF or Word file." } : i)),
+          ),
         )
         .finally(() => clearInterval(timer));
     }
@@ -102,41 +106,51 @@ export function NewPresentation() {
     [title, presenter],
   );
 
-  function prepare() {
+  async function prepare(useAi = true) {
     setStep("preparing");
-    let p = 0;
-    const timer = setInterval(() => {
-      p += 9;
-      setProgress(Math.min(100, p));
-      if (p >= 100) {
-        clearInterval(timer);
-        const text = tab === "paste" ? pasted : readyItems.map((i) => i.text).filter(Boolean).join("\n\n");
-        const deck = prepareDeck({
-          title: title.trim(),
-          presenter: presenter.trim(),
-          files: tab === "paste" ? ["Pasted text"] : readyItems.map((i) => i.name),
-          text,
-          theme,
-          visuals,
-          accent,
-        });
-        savePresentation(deck);
-        navigate(`/p/${deck.id}`, { replace: true });
-      }
-    }, 160);
+    setPrepError("");
+    setProgress(6);
+    const files = tab === "paste" ? ["Pasted text"] : readyItems.map((i) => i.name);
+    const plain = tab === "paste" ? pasted : readyItems.map((i) => i.text).filter(Boolean).join("\n\n");
+    const labelled = tab === "paste" ? pasted : readyItems.filter((i) => i.text).map((i) => `[File: ${i.name}]\n${i.text}`).join("\n\n");
+    const base = { title: title.trim(), presenter: presenter.trim(), files, text: plain, theme, visuals, accent };
+    const timer = setInterval(() => setProgress((p) => Math.min(90, p + 3)), 500);
+    try {
+      const deck = useAi && aiAvailable() && !user?.demo ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
+      savePresentation(deck);
+      navigate(`/p/${deck.id}`, { replace: true });
+    } catch (e) {
+      setPrepError(e instanceof AiError ? aiMessage(e) : "Something went wrong while preparing the slides.");
+    } finally {
+      clearInterval(timer);
+    }
   }
 
   if (step === "preparing") {
+    const simple = user?.demo || !aiAvailable();
     return (
       <div className="flex h-full flex-col">
         <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
-        <div className="grid flex-1 place-items-center">
-          <div className="w-full max-w-sm text-center" role="status">
-            <Loader2 className="mx-auto size-6 animate-spin text-accent" aria-hidden />
-            <h1 className="mt-4 text-lg font-semibold">Preparing your slides</h1>
-            <p className="mt-1 text-sm text-muted">Building the deck from your notes.</p>
-            <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress}%` }} /></div>
-          </div>
+        <div className="grid flex-1 place-items-center px-6">
+          {prepError ? (
+            <div className="w-full max-w-sm text-center" role="alert">
+              <AlertCircle className="mx-auto size-6 text-bad" aria-hidden />
+              <h1 className="mt-4 text-lg font-semibold">Couldn't prepare your slides</h1>
+              <p className="mt-1 text-sm text-muted">{prepError}</p>
+              <div className="mt-6 flex flex-col gap-2">
+                <Button variant="primary" onClick={() => void prepare(true)}>Try again</Button>
+                <Button onClick={() => void prepare(false)}>Build a simple deck instead</Button>
+                <Button variant="ghost" onClick={() => setStep("look")}>Back</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="w-full max-w-sm text-center" role="status">
+              <Loader2 className="mx-auto size-6 animate-spin text-accent" aria-hidden />
+              <h1 className="mt-4 text-lg font-semibold">Preparing your slides</h1>
+              <p className="mt-1 text-sm text-muted">{simple ? "Building a simple deck from your notes. Sign in with an account to have the AI write the slides." : "Reading your notes and writing the slides. This takes about half a minute."}</p>
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress}%` }} /></div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -188,7 +202,7 @@ export function NewPresentation() {
 
             <div className="mt-10 flex items-center justify-end gap-3">
               <Button variant="ghost" onClick={() => setStep("files")}>Back</Button>
-              <Button variant="primary" onClick={prepare}>Prepare slides</Button>
+              <Button variant="primary" onClick={() => void prepare(true)}>Prepare slides</Button>
             </div>
           </div>
 
@@ -275,6 +289,18 @@ export function NewPresentation() {
       </div>
     </div>
   );
+}
+
+function aiMessage(e: AiError): string {
+  switch (e.code) {
+    case "not-configured": return "The AI isn't set up on the server yet.";
+    case "rate-limited": return "The AI is busy right now. Try again in a minute.";
+    case "timeout": return "The AI took too long to answer.";
+    case "network": return "Could not reach the AI service. Check your connection.";
+    case "signed-out": return "Sign in with an account to use the AI.";
+    case "no-text": return "There was not enough text to build slides from.";
+    default: return "The AI couldn't turn these notes into slides.";
+  }
 }
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {

@@ -12,7 +12,7 @@
 - [ ] Project board set up
 - [x] Design starts: dashboard, review editor, presenter view, presentation window
 - [x] Technology choices made for each layer in the PRD (see decision records 0011 to 0015). Embedding model still open
-- [ ] Scripture translation and licence decided
+- [x] Scripture translation and licence decided: King James Version (public domain)
 - [ ] Focus area chosen from the club's list
 
 ## Phase 1
@@ -28,7 +28,7 @@
 - [x] Document reading: text from PDF, Word and plain text files, in the browser
 - [x] Slide preparation by AI: Groq `openai/gpt-oss-120b` behind `/api/ai`, with cues for matching (decision record 0014)
 - [x] Scripture reference parser (spoken and written references, number words, sound-alike names)
-- [ ] Scripture Reference Library file `/bible/kjv.json` (the code reads it; the file and the translation are not chosen)
+- [x] Scripture Reference Library: `public/bible/kjv.json`, King James Version, all 66 books and 31,102 verses
 - [x] Live matcher on the device: word scoring, thresholds, cooldown, closing rule, quotes (decision record 0015)
 - [ ] Embeddings and vector store for the matcher (word scoring is used for now)
 - [x] AI for unclear cases and for session summaries

@@ -27,7 +27,7 @@ jobs:
           fi
           owner="${HF_SPACE%%/*}"
           git clone "https://${owner}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" space
-          rsync -a --delete --exclude '.git' spaces/whisper/ space/
+          rsync -a --delete --exclude '.git' --exclude '.gitattributes' spaces/whisper/ space/
           cd space
           git config user.name "livocue-sync"
           git config user.email "sync@livocue.invalid"

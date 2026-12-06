@@ -12,6 +12,7 @@
  *  - When two slides are close, or the score is middling, it answers "unclear" so the caller can
  *    ask the AI. It never guesses.
  */
+import { strength } from "./vectorStore.ts";
 import { parseReferences, parseSlideReference, refMatches, refNear, type Ref } from "./scripture.ts";
 
 export interface MatchSlide {
@@ -45,6 +46,7 @@ const BEAT_CURRENT_BY = 1.2;
 const COOLDOWN_MS = 4000;
 const WINDOW_MS = 45_000;
 const OFFSCRIPT_MS = 30_000;
+const SEMANTIC_WEIGHT = 0.6;
 const QUOTE_OVERLAP = 0.6;
 const CLOSING_WORDS = /\b(thank you|thanks (everyone|all|for)|any questions|in closing|to conclude|to close|that('s| is) all|let us pray|let's pray|god bless|amen)\b/i;
 
@@ -157,7 +159,7 @@ export class Matcher {
   }
 
   /** Feed one finished phrase of speech. `current` is the index of the main slide on screen. */
-  push(text: string, now: number, current: number, opts: { whenNothingMatches?: "keep" | "title"; interim?: boolean } = {}): Decision {
+  push(text: string, now: number, current: number, opts: { whenNothingMatches?: "keep" | "title"; interim?: boolean; semantic?: number[] } = {}): Decision {
     const ws = words(text).map((w) => this.fix(w));
     // Interim text is the grey, still-changing line from the recogniser. It is used to find the slide
     // sooner, but it is not remembered, because the final version replaces it.
@@ -196,6 +198,8 @@ export class Matcher {
     const scores = this.mains.map((p, i) => {
       if (p.slide.layout === "title" || p.slide.layout === "closing") return 0;
       let s = this.score(p, window, windowNorm);
+      // Meaning: how close the speech is to this slide by embedding similarity (see semantic.ts).
+      if (opts.semantic) s += SEMANTIC_WEIGHT * strength(opts.semantic[i] ?? 0);
       const delta = i - current;
       // After the closing slide, going back or moving on is made easier, not harder.
       if (current === last) s *= 1.3;
@@ -272,6 +276,11 @@ export class Matcher {
     if (!p) return null;
     const s = p.slide;
     return { id, label: s.heading.slice(0, 100), summary: [s.text, ...(s.items ?? []), ...(s.cues ?? []), s.notes?.slice(0, 160)].filter(Boolean).join("; ").slice(0, 280) };
+  }
+
+  /** The last few seconds of speech, for the embedding model. */
+  recentSpeech(now: number, ms = 20_000): string {
+    return this.heard.filter((h) => now - h.at <= ms).map((h) => h.text).join(" ");
   }
 
   recent(): string {

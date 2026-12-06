@@ -82,11 +82,14 @@ AI calls during a presentation are rate limited per session.
 |---|---|
 | Interface: sign-in, library, new presentation, review editor, presenter view, presentation window, session summary, settings | Built as a web app from the Figma design ([0011](adr/0011-web-frontend-stack.md)) |
 | Accounts and cloud copies | Built on Firebase ([0012](adr/0012-accounts-and-cloud-data-on-firebase.md)) |
-| Slide preparation | Stand-in: builds a deck from pasted text. No AI yet |
-| Document processing | Not built. PDF and Word are accepted but their text is not read |
-| Vector store, scripture library, live matcher | Not built |
-| Speech-to-text | Not built. The presenter view replays a scripted transcript from the deck |
-| Summaries and action items | Derived from the scripted transcript, not written by AI |
+| Document reading | Built. PDF, Word and text files are read in the browser, nothing uploaded for this step |
+| Slide preparation | Built. Groq `openai/gpt-oss-120b` through `/api/ai`, signed-in accounts only. The demo account uses the simple local builder ([0014](adr/0014-ai-preparation-on-the-server-with-groq.md)) |
+| Scripture parser | Built and tested ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) |
+| Scripture library | Code ready. The file `/bible/kjv.json` and the translation are not chosen yet. Until then scripture slides show the reference only |
+| Live matcher | Built, on the device, using word scoring. Embeddings and a vector store are not built |
+| Speech-to-text | Built: on-device Chrome recognition, a cloud Whisper engine on a Hugging Face Space, and Auto with fallback ([0013](adr/0013-speech-engines-and-offline-fallback.md)). Tested with a microphone in the lab only |
+| Summaries and action items | Written by the AI from the real transcript, with a plain fallback |
+| Chrome tab with Document Picture-in-Picture, Safari pop-up | Not built |
 | Desktop shell and local store | Not built |
 
 ## Research input
@@ -104,8 +107,8 @@ The research report in the project files supports these choices for the live mat
 | Question | Owner | Needed by |
 |---|---|---|
 | Scripture translation and its licence | Team | Phase 1 |
-| Technology choices for the remaining layers: document processing, vector store, speech provider, embedding model, AI preparation, desktop shell. Frontend and cloud service are decided in 0011 and 0012 | Engineering | Phase 1 |
-| Speech provider and embedding model | Engineering | Phase 1 |
+| Embedding model and vector store, and whether word scoring is enough | Engineering | Phase 1 |
+| Desktop shell, or Chrome tab with Document Picture-in-Picture and a Safari fallback | Engineering | Phase 2 |
+| Rate limits for `/api/transcribe` | Engineering | Before public launch |
 | Number of templates in the first release | Design | Phase 1 |
-| Research findings on existing tools and the gap this fills | Research | Phase 1 |
 | Whether free-plan limits are enforced locally, in the cloud, or both | Engineering | Phase 2 |

@@ -18,6 +18,9 @@ Every record carries a status: **Accepted**, or **Superseded** once a later reco
 | [0010](0010-plan-limits.md) | Plan limits | Accepted |
 | [0011](0011-web-frontend-stack.md) | Web frontend stack | Accepted |
 | [0012](0012-accounts-and-cloud-data-on-firebase.md) | Accounts and cloud data on Firebase | Accepted |
+| [0013](0013-speech-engines-and-offline-fallback.md) | Speech engines and offline fallback | Accepted |
+| [0014](0014-ai-preparation-on-the-server-with-groq.md) | AI preparation on the server with Groq | Accepted |
+| [0015](0015-on-device-matcher-and-scripture-parser.md) | On-device matcher and scripture parser | Accepted |
 
 ## Template
 

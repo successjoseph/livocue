@@ -11,22 +11,31 @@
 - [x] Researcher delivers findings: existing tools, gap, sources
 - [ ] Project board set up
 - [x] Design starts: dashboard, review editor, presenter view, presentation window
-- [ ] Technology choices made for each layer in the PRD
+- [x] Technology choices made for each layer in the PRD (see decision records 0011 to 0015). Embedding model still open
 - [ ] Scripture translation and licence decided
 - [ ] Focus area chosen from the club's list
 
 ## Phase 1
 
 - [ ] Engineering standards, branching policy and contributing guide
-- [ ] Test script and pre-commit hook
+- [x] Test script (`npm test`: scripture parser and matcher)
+- [ ] Pre-commit hook that runs the tests
 - [ ] Central registry for shared values such as plan limits and thresholds
-- [ ] Prepare, Review and Present working end to end
-- [x] Frontend built from the Figma design and live on Vercel (mock data for now)
+- [ ] Prepare, Review and Present working end to end (built; needs the Groq key in Vercel, the Bible file and a real-microphone test)
+- [x] Frontend built from the Figma design and live on Vercel
 - [x] Sign in and sign up with email and Google, plus a demo mode for presentations of the app
 - [x] Presentations, sessions and settings saved per account in the cloud (Firestore), private to each person
-- [ ] Document reading: text from PDF, Word and plain text files
-- [ ] Slide preparation by AI (a simple stand-in builds decks from pasted text for now)
-- [ ] Scripture Reference Library and reference parser
-- [ ] Vector store and live matcher
-- [ ] Live speech-to-text (the presenter view replays a scripted transcript for now)
-- [ ] Desktop shell around the web app (see decision record 0011)
+- [x] Document reading: text from PDF, Word and plain text files, in the browser
+- [x] Slide preparation by AI: Groq `openai/gpt-oss-120b` behind `/api/ai`, with cues for matching (decision record 0014)
+- [x] Scripture reference parser (spoken and written references, number words, sound-alike names)
+- [ ] Scripture Reference Library file `/bible/kjv.json` (the code reads it; the file and the translation are not chosen)
+- [x] Live matcher on the device: word scoring, thresholds, cooldown, closing rule, quotes (decision record 0015)
+- [ ] Embeddings and vector store for the matcher (word scoring is used for now)
+- [x] AI for unclear cases and for session summaries
+- [x] Live speech-to-text: on-device Chrome recognition, cloud Whisper large-v3-turbo on a Hugging Face Space, and Auto with fallback (decision record 0013)
+- [x] Speech lab at `/lab/speech` (demo mode only) for comparing engines
+- [ ] Rate limits on `/api/transcribe` before the site is public
+- [ ] Test live speech driving slides with a real microphone and a real talk
+- [ ] Safari offline fallback (Transformers.js)
+- [ ] Presenter controls in a Chrome tab with Document Picture-in-Picture, and a pop-up fallback for Safari
+- [ ] Desktop shell around the web app (see decision records 0003 and 0011)

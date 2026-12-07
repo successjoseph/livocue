@@ -4,22 +4,30 @@ Read this before planning work. The requirements are in the PRD and FRD in this 
 
 ## Phase 0: Planning
 
-Agree the idea, roles, name and documents. See the [checklist](checklist.md).
+Agree the idea, roles, name and documents. See the [checklist](checklist.md) and the research in
+[../research/README.md](../research/README.md).
 
-## Phase 1 and 2: Build (8 days)
+## Phase 1 and 2: Build (8 days, 1–8 December 2026)
 
-| Day | Focus |
-|---|---|
-| 1 | Architecture, project setup, data design, template metadata format |
-| 2 | Authentication, dashboard, presentation management, document import, plan limits |
-| 3 | Document processing, vector store, Scripture Reference Library |
-| 4 | Template engine and AI slide preparation |
-| 5 | Review editor, presentation window, presenter controls |
-| 6 | Live transcription, slide matching, auxiliary slide handling |
-| 7 | AI disambiguation, spoken commands, closing detection, post-presentation records, testing |
-| 8 | Final integration, installers, deployment, demonstration |
+Submission: **Wednesday 9 December 2026, before midday**. Status recorded on Monday 7 December.
 
-Status: the workflow is built in code (see the [checklist](checklist.md) for what remains). Build P0 first. Defer P1 and P2 until the Prepare, Review and Present flow is stable.
+| Day | Date | Focus | Status |
+|---|---|---|---|
+| 1 | Tue 1 Dec | Architecture, project setup, data design, template metadata format | Done |
+| 2 | Wed 2 Dec | Authentication, dashboard, presentation management, document import, plan limits | Done |
+| 3 | Thu 3 Dec | Document processing, vector store, Scripture Reference Library | Done |
+| 4 | Fri 4 Dec | Template engine and AI slide preparation | Done |
+| 5 | Sat 5 Dec | Review editor, presentation window, presenter controls | Done |
+| 6 | Sun 6 Dec | Live transcription, slide matching, auxiliary slide handling | Built, under test |
+| 7 | Mon 7 Dec | AI disambiguation, spoken commands, error handling, acceptance pass | In progress |
+| 8 | Tue 8 Dec | Final integration, deployment, demonstration. Code freeze 20:00 | Planned |
+
+Roughly 70% is built. Running on the live URL: registration and sign-in including Google, document import
+and reading, the Scripture Reference Library and parser, AI slide preparation, the presentation window and
+live following. Around 30% remains, mostly error handling, editing and regeneration, packaging and tests.
+
+Build P0 first. Defer P1 and P2 until the Prepare, Review and Present flow is stable. Anything that cannot
+land by 8 December 20:00 goes to the backlog with the reason written on the card.
 
 ## Phase 3: Hardening
 

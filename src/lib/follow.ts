@@ -115,18 +115,27 @@ export class Follower {
       if (w > s.length) continue;
       const part = s.slice(-w);
       const need = w <= 4 ? 3 : Math.ceil(w * 0.6);
-      let best = -1;
-      let bestScore = 0;
-      let bestRank = -1;
+      // A phrase can match several places in the script. Among equal matches the one closest to the last
+      // position wins (ahead of it on a tie), and one inside the current slide beats one in another slide
+      // unless the other slide matches better.
+      const here = Math.max(this.pos, 0);
+      const owner = this.pos < 0 ? -1 : ownerOfSentence(this.model, this.model.tokenSentence[this.pos]!);
+      const inside = { e: -1, sc: 0, d: Infinity };
+      const outside = { e: -1, sc: 0, d: Infinity };
       for (let e = from; e <= to; e++) {
         const sc = this.score(part, e);
-        const rank = sc - 0.01 * Math.abs(e - Math.max(this.pos, 0));
-        if (rank > bestRank) {
-          bestRank = rank;
-          best = e;
-          bestScore = sc;
+        if (sc <= 0) continue;
+        const slot = owner < 0 || ownerOfSentence(this.model, this.model.tokenSentence[e]!) === owner ? inside : outside;
+        const d = Math.abs(e - here);
+        if (sc > slot.sc || (sc === slot.sc && (d < slot.d || (d === slot.d && e > slot.e)))) {
+          slot.e = e;
+          slot.sc = sc;
+          slot.d = d;
         }
       }
+      const pick = inside.e >= 0 && inside.sc >= outside.sc ? inside : outside;
+      const best = pick.e;
+      const bestScore = pick.sc;
       if (best >= 0 && bestScore >= need) return this.accept(best, now);
     }
 

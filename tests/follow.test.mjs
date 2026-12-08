@@ -148,3 +148,21 @@ test("a jump back to an earlier section is followed", () => {
   ], f).at(-1);
   assert.equal(NAMES[out.slide], "clinic");
 });
+
+test("a phrase that repeats stays with the nearest match inside the current slide", () => {
+  const phrase = "clean water saves lives every single day";
+  const m = [
+    { kind: "main", layout: "title" },
+    { kind: "main", layout: "statement", notes: `First. ${phrase} in our towns. We build wells and test the supply. Then ${phrase} for each family.` },
+    { kind: "main", layout: "statement", notes: `Second. Funding comes from donors. ${phrase} is our promise.` },
+  ];
+  const mdl = buildScript(m.map((x) => x.notes ?? "").join(" "), m);
+  const f = new Follower(mdl);
+  const heard = (t) => words(t).filter((w) => w.length > 2);
+  f.update(heard("we build wells and test the supply then"), 1000);
+  const before = f.state().pos;
+  const st = f.update(heard(phrase + " for each family"), 2000);
+  assert.ok(st.pos >= before, "moves forward, not back to the first copy");
+  const again = f.update(heard(phrase), 3000);
+  assert.ok(again.pos >= before, "a repeated phrase does not drag the position back");
+});

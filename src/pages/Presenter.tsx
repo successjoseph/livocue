@@ -150,6 +150,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const live = useRef({ sec, mainIdx, auto, pauseLeft, aux: false });
   live.current = { sec, mainIdx, auto, pauseLeft, aux: aux !== null };
   const lastAi = useRef(0);
+  const lastAux = useRef({ id: "", at: 0 });
 
   const publish = useCallback(() => {
     channel.current?.send({ slide: stateRef.current.slide, theme: deck.theme, visuals: deck.visuals, blank: stateRef.current.blank });
@@ -189,6 +190,11 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
 
   const showAux = useCallback(
     (target: Slide, why: string) => {
+      // Speech is matched many times a second while the same words are still in the window. Without this
+      // the same quote or verse restarts its timer each time, never leaves, and blocks the slides behind it.
+      const now = Date.now();
+      if (lastAux.current.id === target.id && now - lastAux.current.at < 20_000) return;
+      lastAux.current = { id: target.id, at: now };
       shown.current.add(target.id);
       setAux(target);
       setAuxLeft(10);
@@ -379,7 +385,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const openControls = useCallback(async () => {
     if (pipRef.current) return;
     try {
-      const win = await openPip();
+      const win = await openPip(1100, 620);
       pipRef.current = win;
       win.addEventListener("pagehide", () => {
         pipRef.current = null;
@@ -464,18 +470,31 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}><span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}</span>
         <span className="text-muted">Speech: {engine}</span>
       </div>
-      <div className={`overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
-        {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex w-[44%] min-w-0 flex-col gap-2">
+        <div className={`relative overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
+          {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+          {next && (
+            <div className="absolute bottom-2 right-2 w-[30%] overflow-hidden rounded-md shadow-lg ring-1 ring-white/30">
+              <SlideView slide={next} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+              <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[9px] uppercase tracking-wide text-white">Next</span>
+            </div>
+          )}
+        </div>
+          {aux && <p className="text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</p>}
+          {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-surface p-4">
+          <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
+          <Reader model={model} state={follow} slideCount={mains.length} large />
+        </div>
       </div>
-      {aux && <p className="text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</p>}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-nowrap items-center gap-3 whitespace-nowrap">
         <Button size="sm" variant="secondary" onClick={() => manual(mainIdx - 1)} aria-label="Previous slide"><ChevronLeft className="size-3.5" aria-hidden />Back</Button>
         <Button size="sm" variant="primary" onClick={() => manual(mainIdx + 1)} aria-label="Next slide">Next<ChevronRight className="size-3.5" aria-hidden /></Button>
         <span className="text-muted">Slide {mainIdx + 1} of {mains.length}</span>
-        <Button size="sm" variant="secondary" className="ml-auto" aria-pressed={blank} onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
-      </div>
-      <div className="flex items-center justify-between">
-        <label className="flex cursor-pointer items-center gap-2 text-muted">
+        <Button size="sm" variant="secondary" aria-pressed={blank} onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-muted">
           <span>Auto-follow{pauseLeft > 0 ? ` paused ${pauseLeft}s` : ""}</span>
           <button role="switch" aria-checked={auto} aria-label="Auto-follow" onClick={() => setAuto((a) => !a)} className={`h-5 w-9 rounded-full p-0.5 transition-colors ${auto ? "bg-accent" : "bg-surface-2"}`}>
             <span className={`block size-4 rounded-full bg-white transition-transform ${auto ? "translate-x-4" : ""}`} />
@@ -483,17 +502,6 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         </label>
         <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
       </div>
-      {next && (
-        <div>
-          <p className="mb-1 text-[11px] uppercase tracking-[0.12em] text-muted">Up next</p>
-          <div className="w-40 overflow-hidden rounded-md ring-1 ring-white/10"><SlideView slide={next} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3">
-        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
-        <Reader model={model} state={follow} slideCount={mains.length} />
-      </div>
-      {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
       {problem && <p role="alert" className="text-warn">{problem}</p>}
     </div>
   );

@@ -63,6 +63,11 @@ export function Settings() {
             <p className="mb-1.5 text-xs text-muted">After I move slides myself, pause auto-follow for</p>
             <Segmented value={draft.pauseAfterManualSeconds} onChange={(v) => set("pauseAfterManualSeconds", v)} label="Pause auto-follow for" options={[{ value: 5, label: "5s" }, { value: 10, label: "10s" }, { value: 30, label: "30s" }]} />
           </div>
+
+          <div>
+            <p className="mb-1.5 text-xs text-muted">Slide transitions in the presentation window</p>
+            <Segmented value={draft.transitions === false ? "off" : "on"} onChange={(v) => set("transitions", v === "on")} label="Slide transitions" options={[{ value: "on", label: "Use the template's" }, { value: "off", label: "Off (cut)" }]} />
+          </div>
         </section>
 
         <div className="space-y-5">

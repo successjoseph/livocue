@@ -9,6 +9,7 @@ import { AiError, aiAvailable } from "../lib/ai";
 import { prepareDeck, prepareDeckAI } from "../lib/prepare";
 import { ReadError, readDocument } from "../lib/readDocument";
 import { useStore } from "../lib/store";
+import { DEFAULT_TEMPLATE, TEMPLATES, getTemplate } from "../lib/templates";
 import { PLAN, type Accent, type Theme, type Visuals } from "../lib/types";
 
 const ACCEPT = [".pdf", ".doc", ".docx", ".txt", ".md"];
@@ -44,9 +45,18 @@ export function NewPresentation() {
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
+  const [templateId, setTemplateId] = useState<string>(DEFAULT_TEMPLATE);
   const [theme, setTheme] = useState<Theme>("chalk");
   const [visuals, setVisuals] = useState<Visuals>("illustrations");
   const [accent, setAccent] = useState<Accent>("valley-dusk");
+  const template = getTemplate(templateId);
+  /** Switching template resets colour and accent to that template's first choices. */
+  function chooseTemplate(id: string) {
+    const t = getTemplate(id);
+    setTemplateId(t.id);
+    setTheme(t.palettes[0]!.id);
+    setAccent(t.accents[0]!.id);
+  }
   const [progress, setProgress] = useState(0);
   const [prepError, setPrepError] = useState("");
 
@@ -115,7 +125,7 @@ export function NewPresentation() {
     const files = tab === "paste" ? ["Pasted text"] : readyItems.map((i) => i.name);
     const plain = tab === "paste" ? pasted : readyItems.map((i) => i.text).filter(Boolean).join("\n\n");
     const labelled = tab === "paste" ? pasted : readyItems.filter((i) => i.text).map((i) => `[File: ${i.name}]\n${i.text}`).join("\n\n");
-    const base = { title: title.trim(), presenter: presenter.trim(), files, text: plain, theme, visuals, accent };
+    const base = { title: title.trim(), presenter: presenter.trim(), files, text: plain, template: templateId, theme, visuals, accent };
     const timer = setInterval(() => setProgress((p) => Math.min(90, p + 3)), 500);
     try {
       const deck = useAi && aiAvailable() && !user?.demo ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
@@ -167,11 +177,22 @@ export function NewPresentation() {
           <div className="max-w-[760px]">
             <h1 className="text-[26px] font-semibold tracking-tight">Choose your look</h1>
 
-            <Group label="Theme">
+            <Group label="Template">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {TEMPLATES.map((t) => (
+                  <Choice key={t.id} selected={templateId === t.id} onClick={() => chooseTemplate(t.id)} label={t.name} hint={t.suits.slice(0, 2).join(" · ")}>
+                    <SlideView slide={preview[0]!} template={t.id} theme={t.palettes[0]!.id} visuals={visuals} accent={t.accents[0]!.id} />
+                  </Choice>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted">{template.description}</p>
+            </Group>
+
+            <Group label="Colour">
               <div className="grid grid-cols-3 gap-3">
-                {(["chalk", "paper", "bold"] as Theme[]).map((t) => (
-                  <Choice key={t} selected={theme === t} onClick={() => setTheme(t)} label={t[0]!.toUpperCase() + t.slice(1)}>
-                    <SlideView slide={preview[0]!} theme={t} visuals={visuals} accent={accent} />
+                {template.palettes.map((p) => (
+                  <Choice key={p.id} selected={theme === p.id} onClick={() => setTheme(p.id)} label={p.name} hint={p.mode === "dark" ? "Dark" : "Light"}>
+                    <SlideView slide={preview[1]!} template={templateId} theme={p.id} visuals={visuals} accent={accent} />
                   </Choice>
                 ))}
               </div>
@@ -181,25 +202,28 @@ export function NewPresentation() {
               <div className="grid grid-cols-4 gap-3">
                 {([["illustrations", "Illustrations"], ["photos", "Photos"], ["abstract", "Abstract"], ["none", "None"]] as [Visuals, string][]).map(([v, label]) => (
                   <Choice key={v} selected={visuals === v} onClick={() => setVisuals(v)} label={label}>
-                    <SlideView slide={q4Slides[5]!} theme={theme} visuals={v} accent={accent} />
+                    <SlideView slide={q4Slides[5]!} template={templateId} theme={theme} visuals={v} accent={accent} />
                   </Choice>
                 ))}
               </div>
             </Group>
 
             <Group label="Accent">
-              <div className="flex gap-3">
-                {([["valley-dusk", "Valley Dusk", "from-pink to-accent"], ["canopy", "Canopy", "from-ok to-lime-400"]] as [Accent, string, string][]).map(([a, label, grad]) => (
-                  <button
-                    key={a}
-                    aria-pressed={accent === a}
-                    onClick={() => setAccent(a)}
-                    className={`flex items-center gap-2.5 rounded-full border px-4 py-2 text-[13px] ${accent === a ? "border-ink bg-surface-2" : "border-line bg-surface text-muted hover:text-ink"}`}
-                  >
-                    <span className={`size-4 rounded-full bg-gradient-to-br ${grad}`} />
-                    {label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-3">
+                {template.accents.map((a) => {
+                  const mode = template.palettes.find((p) => p.id === theme)?.mode ?? "dark";
+                  return (
+                    <button
+                      key={a.id}
+                      aria-pressed={accent === a.id}
+                      onClick={() => setAccent(a.id)}
+                      className={`flex items-center gap-2.5 rounded-full border px-4 py-2 text-[13px] ${accent === a.id ? "border-ink bg-surface-2" : "border-line bg-surface text-muted hover:text-ink"}`}
+                    >
+                      <span className="size-4 rounded-full" style={{ background: mode === "dark" ? a.onDark.gradient : a.onLight.gradient }} />
+                      {a.name}
+                    </button>
+                  );
+                })}
               </div>
             </Group>
 
@@ -210,10 +234,10 @@ export function NewPresentation() {
           </div>
 
           <aside className="rounded-2xl border border-line bg-sidebar p-4" aria-label="Preview">
-            <div className="mb-3 flex items-baseline justify-between text-xs"><span className="font-medium">Preview</span><span className="text-faint">{theme[0]!.toUpperCase() + theme.slice(1)} · {accent === "canopy" ? "Canopy" : "Valley Dusk"}</span></div>
+            <div className="mb-3 flex items-baseline justify-between text-xs"><span className="font-medium">Preview</span><span className="text-faint">{template.name} · {template.palettes.find((p) => p.id === theme)?.name} · {template.accents.find((a) => a.id === accent)?.name}</span></div>
             <div className="space-y-3">
               {preview.map((s, i) => (
-                <div key={i} className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={s} theme={theme} visuals={visuals} accent={accent} /></div>
+                <div key={i} className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={s} template={templateId} theme={theme} visuals={visuals} accent={accent} /></div>
               ))}
             </div>
           </aside>
@@ -315,11 +339,12 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Choice({ selected, onClick, label, children }: { selected: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
+function Choice({ selected, onClick, label, hint, children }: { selected: boolean; onClick: () => void; label: string; hint?: string; children: React.ReactNode }) {
   return (
     <button onClick={onClick} aria-pressed={selected} className={`rounded-xl border p-2 text-left transition-colors ${selected ? "border-ink bg-surface-2" : "border-line bg-surface hover:border-faint"}`}>
       <div className="overflow-hidden rounded-lg">{children}</div>
       <p className="mt-2 flex items-center gap-1.5 px-1 text-xs">{label}{selected && <Check className="size-3.5" aria-hidden />}</p>
+      {hint && <p className="px-1 text-[11px] text-faint">{hint}</p>}
     </button>
   );
 }

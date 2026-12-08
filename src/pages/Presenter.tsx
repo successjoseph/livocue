@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, EyeOff, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Maximize2, Minimize2, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -11,7 +11,8 @@ import { Follower, type FollowState } from "../lib/follow";
 import { mmss } from "../lib/format";
 import { Matcher, words as contentWords, type Decision } from "../lib/matcher";
 import { openPip, pipSupported } from "../lib/pip";
-import { fillVerse } from "../lib/prepare";
+import { exitFullscreen, screenSizedPopup, toggleFullscreen, useIsFullscreen } from "../lib/fullscreen";
+import { fillVerse, withBody } from "../lib/prepare";
 import { holdSeconds } from "../lib/reading";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
@@ -96,8 +97,9 @@ export function Presenter() {
       dead = true;
     };
   }, [deck]);
-  if (!deck) return <Navigate to="/presentations" replace />;
-  const shownDeck = filled ? { ...deck, slides: filled } : deck;
+  // Slides with only a heading show supporting text from their notes. Kept stable so the matcher is not rebuilt.
+  const shownDeck = useMemo(() => (deck ? { ...deck, slides: (filled ?? deck.slides).map(withBody) } : null), [deck, filled]);
+  if (!deck || !shownDeck) return <Navigate to="/presentations" replace />;
   return <Live key={deck.id} deck={shownDeck} settings={settings} addSession={addSession} demo={Boolean(user?.demo)} />;
 }
 
@@ -139,6 +141,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const canPip = useMemo(() => pipSupported(), []);
   const [stage, setStage] = useState(canPip);
   const [pip, setPip] = useState<Window | null>(null);
+  const full = useIsFullscreen();
   const pipRef = useRef<Window | null>(null);
 
   const current = aux ?? mains[mainIdx] ?? mains[0]!;
@@ -402,6 +405,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
 
   function leaveStage() {
     setStage(false);
+    exitFullscreen();
     pipRef.current?.close();
   }
 
@@ -417,6 +421,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); manual(mainIdx + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); manual(mainIdx - 1); }
       else if (e.key.toLowerCase() === "b") setBlank((b) => !b);
+      else if (e.key.toLowerCase() === "f" && stage) toggleFullscreen();
       else if (e.key === "Escape" && stage) leaveStage();
     };
     window.addEventListener("keydown", onKey);
@@ -519,9 +524,14 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
               <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
             </div>
           )}
-          <button onClick={leaveStage} aria-label="Leave the presentation" title="Leave (Esc)" className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-white/10 text-white/60 opacity-40 transition hover:bg-white/20 hover:opacity-100">
-            <X className="size-4" aria-hidden />
-          </button>
+          <div className="absolute right-3 top-3 flex items-center gap-2">
+            <button onClick={() => toggleFullscreen()} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (F)" : "Full screen (F)"} className={`flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70 transition hover:bg-white/20 hover:opacity-100 ${full ? "opacity-30" : "opacity-80"}`}>
+              {full ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{full ? "" : "Full screen"}
+            </button>
+            <button onClick={leaveStage} aria-label="Leave the presentation" title="Leave (Esc)" className="grid size-7 place-items-center rounded-full bg-white/10 text-white/60 opacity-40 transition hover:bg-white/20 hover:opacity-100">
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
           {!pip && (
             <button onClick={() => void openControls()} className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70 opacity-60 transition hover:bg-white/20 hover:opacity-100">
               <PictureInPicture2 className="size-3.5" aria-hidden />Open controls
@@ -545,8 +555,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             </button>
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
-          {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
-          <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", "popup,width=1280,height=720")}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
+          {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); if (!full) toggleFullscreen(); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
+          <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", screenSizedPopup())}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
           <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
       </header>

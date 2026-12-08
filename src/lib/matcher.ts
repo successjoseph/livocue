@@ -84,6 +84,8 @@ export class Matcher {
   private pending: { key: string; count: number } | null = null;
   private lastMatchAt = 0;
   private lastCandidates = "";
+  /** When each auxiliary slide was last chosen. Words heard before that cannot choose it again. */
+  private fired = new Map<string, number>();
 
   constructor(slides: MatchSlide[]) {
     const profiles = slides.map((slide) => this.profile(slide));
@@ -170,19 +172,25 @@ export class Matcher {
     // 1. Scripture references.
     for (const ref of interim ? [] : parseReferences(text)) {
       const hit = this.auxes.find((a) => a.ref && refMatches(ref, a.ref)) ?? this.auxes.find((a) => a.ref && refNear(ref, a.ref));
-      if (hit) return { type: "aux", slideId: hit.slide.id, why: `Reference ${ref.book} ${ref.chapter}` };
+      if (hit) return this.fire(hit.slide.id, now, `Reference ${ref.book} ${ref.chapter}`);
       if (ref.explicit) return { type: "reference", ref, why: `Reference ${ref.book} ${ref.chapter}` };
     }
 
-    // 2. Quotes the speaker reads out.
-    const heardSet = new Set(heard.flatMap((h) => h.words));
+    // 2. Quotes the speaker reads out. The quote's words stay in the window for 45 seconds, so only words
+    // heard after the quote was last shown count. Otherwise it comes back each time it leaves the screen.
     for (const a of this.auxes) {
       if (!a.quote) continue;
+      const since = this.fired.get(a.slide.id) ?? -Infinity;
+      const heardSet = new Set(heard.filter((h) => h.at > since || (interim && h.at === now)).flatMap((h) => h.words));
       let hits = 0;
       for (const w of a.quote) if (heardSet.has(w)) hits++;
       // Short quotes need every word; longer ones need most of them.
       const need = a.quote.size < 5 ? 1 : QUOTE_OVERLAP;
-      if (hits / a.quote.size >= need) return { type: "aux", slideId: a.slide.id, why: "Quote read aloud" };
+      if (hits / a.quote.size >= need) {
+        // An interim line is still the same sentence; its final version must not count as new evidence.
+        if (interim) return { type: "aux", slideId: a.slide.id, why: "Quote read aloud" };
+        return this.fire(a.slide.id, now, "Quote read aloud");
+      }
     }
 
     // 3. Main slides.
@@ -243,6 +251,11 @@ export class Matcher {
     }
     this.pending = null;
     return { type: "stay" };
+  }
+
+  private fire(slideId: string, now: number, why: string): Decision {
+    this.fired.set(slideId, now);
+    return { type: "aux", slideId, why };
   }
 
   private commit(index: number, now: number, why: string, strong: boolean): Decision {

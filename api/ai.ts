@@ -114,6 +114,7 @@ Rules:
 - Quotes: the heading of a quote slide is the full quotation, at least 4 words, never a label such as "Our founder". Copy the words exactly as they appear in the notes. Never write a quotation yourself. Only include an author the notes give; otherwise leave author empty.
 - Scripture: give only the "reference" (book chapter:verse, or a range). Leave "heading" as an empty string. The verse text is filled in later from a Bible library, so never write verse text yourself.
 - Headings are short (under 12 words). Do not invent facts, numbers or names that are not in the notes.
+- Every "statement", "section" and "image" slide needs "text": one or two short sentences (under 200 characters) taken from that slide's notes, so the slide is never a heading alone. A "list" slide needs "items" instead.
 - "notes" is the part of the notes this slide is about, copied word for word (trim to the most relevant sentences). The speaker mostly talks from the notes, so this is what the live matcher listens for. Every main slide needs notes, including the title and closing slides (use the opening and closing lines of the notes).
 - "cues" are what the speaker would say aloud, in the speaker's own words from the notes, including names and key terms. Every slide needs cues.
 - Write in the same language as the notes.`;

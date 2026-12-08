@@ -132,3 +132,15 @@ test("leaving the closing slide is easier than a normal jump", () => {
   assert.equal(d.type, "main");
   assert.equal(d.index, 2);
 });
+
+test("a quote is not shown again from words heard before it was shown", () => {
+  const m = make();
+  assert.equal(m.push("as Buffett said, price is what you pay, value is what you get", 1_000, 1).type, "aux");
+  // The quote's words are still in the 45-second window, but nothing new refers to it.
+  for (let t = 5_000; t <= 40_000; t += 5_000) {
+    assert.notEqual(m.push("our riders in lagos keep delivery times short", t, 1).type, "aux", `at ${t} ms`);
+    assert.notEqual(m.push("riders in lagos", t + 100, 1, { interim: true }).type, "aux", `interim at ${t} ms`);
+  }
+  // Reading the quote again shows it again.
+  assert.equal(m.push("so remember, price is what you pay, value is what you get", 42_000, 1).type, "aux");
+});

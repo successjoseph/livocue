@@ -12,6 +12,7 @@ import { mmss } from "../lib/format";
 import { Matcher, words as contentWords, type Decision } from "../lib/matcher";
 import { openPip, pipSupported } from "../lib/pip";
 import { fillVerse } from "../lib/prepare";
+import { holdSeconds } from "../lib/reading";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
 import { buildScript as buildDeckScript } from "../lib/script";
@@ -192,12 +193,14 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     (target: Slide, why: string) => {
       // Speech is matched many times a second while the same words are still in the window. Without this
       // the same quote or verse restarts its timer each time, never leaves, and blocks the slides behind it.
+      // The slide stays up as long as it takes to read aloud, and cannot restart its timer during that time.
       const now = Date.now();
-      if (lastAux.current.id === target.id && now - lastAux.current.at < 20_000) return;
+      const hold = holdSeconds(target);
+      if (lastAux.current.id === target.id && now - lastAux.current.at < Math.max(20, hold) * 1000) return;
       lastAux.current = { id: target.id, at: now };
       shown.current.add(target.id);
       setAux(target);
-      setAuxLeft(10);
+      setAuxLeft(hold);
       setNote(`${why} · ${target.source ?? "Bible library"}`);
     },
     [],
@@ -599,7 +602,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             {auxes.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button
-                  onClick={() => { shown.current.add(s.id); setAux(s); setAuxLeft(10); }}
+                  onClick={() => { shown.current.add(s.id); setAux(s); setAuxLeft(holdSeconds(s)); }}
                   aria-label={`Show ${label(deck, s)}`}
                   className={`relative block w-28 overflow-hidden rounded-md ring-2 ${aux?.id === s.id ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}
                 >

@@ -1,6 +1,7 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell, RequireAuth } from "./components/Shell";
 import { AudienceWindow } from "./pages/Audience";
+import { Landing } from "./pages/Landing";
 import { Login, Register } from "./pages/Auth";
 import { Home, Presentations, Sessions } from "./pages/Library";
 import { NewPresentation } from "./pages/NewPresentation";
@@ -9,6 +10,15 @@ import { Review } from "./pages/Review";
 import { SessionSummary } from "./pages/SessionSummary";
 import { Settings } from "./pages/Settings";
 import { SpeechLab } from "./pages/SpeechLab";
+import { useStore } from "./lib/store";
+
+/** Signed-in users get the app. Visitors see the landing page at "/" and are sent to sign in anywhere else. */
+function SignedInOrLanding() {
+  const { user } = useStore();
+  const { pathname } = useLocation();
+  if (!user) return pathname === "/" ? <Landing /> : <Navigate to="/login" replace />;
+  return <AppShell />;
+}
 
 export default function App() {
   return (
@@ -18,7 +28,7 @@ export default function App() {
       {/* The presentation window shows slides only, so it sits outside the signed-in shell. */}
       <Route path="/window/:id" element={<AudienceWindow />} />
 
-      <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+      <Route element={<SignedInOrLanding />}>
         <Route index element={<Home />} />
         <Route path="presentations" element={<Presentations />} />
         <Route path="sessions" element={<Sessions />} />

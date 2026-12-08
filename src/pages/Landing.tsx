@@ -1,77 +1,77 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight, BookOpenText, FileText, Mic, MonitorPlay, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { Logo } from "../components/Brand";
 
 /* ---------- Content ---------- */
 
-type Scene =
-  | { place: string; speech: string; kind: "verse"; reference: string; text: string }
-  | { place: string; speech: string; kind: "list"; title: string; points: string[] };
+type Slide =
+  | { tag: string; theme: Theme; kind: "title"; kicker: string; title: string }
+  | { tag: string; theme: Theme; kind: "verse"; kicker: string; title: string }
+  | { tag: string; theme: Theme; kind: "list"; kicker: string; title: string; points: string[] }
+  | { tag: string; theme: Theme; kind: "stat"; kicker: string; title: string; value: string };
 
-/** Sample moments for the live window at the top of the page. */
-const SCENES: Scene[] = [
-  {
-    place: "Sunday service",
-    speech: "...and that is why John chapter three, verse sixteen matters so much.",
-    kind: "verse",
-    reference: "John 3:16 (KJV)",
-    text: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
-  },
-  {
-    place: "Lecture",
-    speech: "Once we know our stakeholders, the next stage is elicitation.",
-    kind: "list",
-    title: "Stage 2: Elicitation",
-    points: ["Interviews and workshops", "Observation", "Questionnaires"],
-  },
-  {
-    place: "Team meeting",
-    speech: "So, three priorities for next quarter.",
-    kind: "list",
-    title: "Next quarter",
-    points: ["Launch in two new cities", "Faster customer replies", "Hire a second designer"],
-  },
+type Theme = "dark" | "orange" | "pink" | "mint" | "cream" | "navy" | "amber";
+
+/** Each slide in the river has its own colours. Orange, pink and the dark green come from the app. */
+const THEMES: Record<Theme, { bg: string; text: string; kicker: string; sub: string; chip: string; shape: string }> = {
+  dark: { bg: "linear-gradient(135deg,#26312d,#151c1a)", text: "#edf1ee", kicker: "#ff7a1f", sub: "#c9d1cd", chip: "rgba(255,255,255,0.12)", shape: "rgba(255,122,31,0.22)" },
+  orange: { bg: "linear-gradient(135deg,#ff8a2e,#ff5a36)", text: "#151c1a", kicker: "#4a1d05", sub: "#3b1a08", chip: "rgba(0,0,0,0.12)", shape: "rgba(255,255,255,0.25)" },
+  pink: { bg: "linear-gradient(135deg,#ff4d83,#c92a8f)", text: "#ffffff", kicker: "#ffe0ea", sub: "#fff1f5", chip: "rgba(255,255,255,0.2)", shape: "rgba(255,255,255,0.18)" },
+  mint: { bg: "linear-gradient(135deg,#4fd9b2,#1aa57f)", text: "#07281f", kicker: "#0b4a39", sub: "#0b3a2d", chip: "rgba(0,0,0,0.1)", shape: "rgba(255,255,255,0.28)" },
+  cream: { bg: "linear-gradient(135deg,#fff6e8,#ffe3c4)", text: "#151c1a", kicker: "#c2490a", sub: "#4a3a30", chip: "rgba(21,28,26,0.08)", shape: "rgba(255,122,31,0.22)" },
+  navy: { bg: "linear-gradient(135deg,#2a3a7a,#111836)", text: "#ffffff", kicker: "#ffb066", sub: "#d5dbf5", chip: "rgba(255,255,255,0.14)", shape: "rgba(255,61,119,0.28)" },
+  amber: { bg: "linear-gradient(135deg,#ffd166,#f5a524)", text: "#2a1a02", kicker: "#7a3d00", sub: "#3d2802", chip: "rgba(0,0,0,0.1)", shape: "rgba(255,255,255,0.35)" },
+};
+
+/** Sample slides that flow past in the river beside the headline. */
+const RIVER: Slide[][] = [
+  [
+    { tag: "Lecture", theme: "mint", kind: "list", kicker: "Week 4", title: "Stage 2: Elicitation", points: ["Interviews and workshops", "Observation", "Questionnaires"] },
+    { tag: "Church", theme: "cream", kind: "verse", kicker: "Romans 12:2", title: "Be not conformed to this world: but be ye transformed by the renewing of your mind." },
+    { tag: "Project defence", theme: "navy", kind: "title", kicker: "Chapter 3", title: "Methodology and system design" },
+    { tag: "Business", theme: "orange", kind: "stat", kicker: "Quarterly review", value: "+38%", title: "Faster customer replies" },
+    { tag: "Conference", theme: "dark", kind: "title", kicker: "Keynote", title: "Three lessons from building in public" },
+  ],
+  [
+    { tag: "Students", theme: "amber", kind: "list", kicker: "Revision", title: "Exam week plan", points: ["Past questions", "Group study", "Rest well"] },
+    { tag: "Conference", theme: "pink", kind: "title", kicker: "Panel", title: "What the next five years hold" },
+    { tag: "Church", theme: "navy", kind: "verse", kicker: "Psalm 23:1", title: "The Lord is my shepherd; I shall not want." },
+    { tag: "Business", theme: "cream", kind: "list", kicker: "Next quarter", title: "Our priorities", points: ["Two new cities", "Faster replies", "Hire a designer"] },
+    { tag: "Project defence", theme: "mint", kind: "list", kicker: "Chapter 1", title: "Research questions", points: ["The problem", "The aim", "The scope"] },
+  ],
+  [
+    { tag: "Lecture", theme: "orange", kind: "title", kicker: "Week 6", title: "Functional vs non-functional requirements" },
+    { tag: "Students", theme: "dark", kind: "verse", kicker: "Helen Keller", title: "Alone we can do so little; together we can do so much." },
+    { tag: "Church", theme: "pink", kind: "verse", kicker: "John 3:16", title: "For God so loved the world, that he gave his only begotten Son." },
+    { tag: "Conference", theme: "cream", kind: "stat", kicker: "Workshop", value: "3", title: "Takeaways to act on" },
+    { tag: "Business", theme: "navy", kind: "title", kicker: "Annual report", title: "What we delivered this year" },
+  ],
 ];
 
 const STEPS = [
   {
+    icon: FileText,
     title: "Prepare",
     text: "Add your notes and documents and pick a template. LivoCue builds the deck, with its own slide for every verse and quote it finds.",
   },
   {
+    icon: SlidersHorizontal,
     title: "Review",
     text: "Check every slide before the event. Change the words or layout, add images and reorder. Your audience only sees what you have approved.",
   },
   {
+    icon: Mic,
     title: "Present",
     text: "Open the presentation window on any screen and start speaking. The matching slide comes up as you reach each point.",
   },
 ];
 
+/** Business, conference and project defence come first. */
 const AUDIENCES = [
   {
-    label: "Church",
-    head: "Preach from your notes",
-    text: "Each verse you mention appears on screen, word for word. Your media team can focus on everything else.",
-    kicker: "Romans 12:2",
-    slide: "Be not conformed to this world: but be ye transformed by the renewing of your mind.",
-  },
-  {
-    label: "Lecture and class",
-    head: "Teach facing the class",
-    text: "Your points come up as you reach them, so your attention stays on your students.",
-    kicker: "Week 4",
-    slide: "Functional vs non-functional requirements",
-  },
-  {
-    label: "Project defence",
-    head: "Defend your project with confidence",
-    text: "Your slides keep pace as you walk through your work, so your attention stays on the panel.",
-    kicker: "Chapter 3",
-    slide: "Methodology and system design",
-  },
-  {
     label: "Business",
+    theme: "orange" as Theme,
     head: "Present from your own reports",
     text: "Figures and plans come straight from the documents you add, and appear when you reach them.",
     kicker: "Quarterly review",
@@ -79,18 +79,36 @@ const AUDIENCES = [
   },
   {
     label: "Conference",
+    theme: "navy" as Theme,
     head: "Keep your eyes on the audience",
     text: "Your key points and quotes appear as you say them. No need to keep checking the screen behind you.",
     kicker: "Keynote",
     slide: "Three lessons from building in public",
   },
-];
-
-const CONTROLS = [
-  { head: "Move forward or back", text: "Use your keyboard or a presentation clicker at any time." },
-  { head: "Jump to any slide", text: "Bring up any point, verse or quote in one step." },
-  { head: "Blank the screen", text: "Clear the display when you want the room on you, then bring it back." },
-  { head: "Pause the following", text: "Turn automatic following off and on whenever you like." },
+  {
+    label: "Project defence",
+    theme: "mint" as Theme,
+    head: "Defend your project with confidence",
+    text: "Your slides keep pace as you walk through your work, so your attention stays on the panel.",
+    kicker: "Chapter 3",
+    slide: "Methodology and system design",
+  },
+  {
+    label: "Church",
+    theme: "pink" as Theme,
+    head: "Preach from your notes",
+    text: "Each verse you mention appears on screen, word for word. Your media team can focus on everything else.",
+    kicker: "Romans 12:2",
+    slide: "Be not conformed to this world: but be ye transformed by the renewing of your mind.",
+  },
+  {
+    label: "Lecture and class",
+    theme: "amber" as Theme,
+    head: "Teach facing the class",
+    text: "Your points come up as you reach them, so your attention stays on your students.",
+    kicker: "Week 4",
+    slide: "Functional vs non-functional requirements",
+  },
 ];
 
 const FAQS = [
@@ -100,120 +118,114 @@ const FAQS = [
   },
   { q: "What files can I add?", a: "PDF, Word and plain text documents." },
   {
-    q: "What if the wrong slide comes up?",
-    a: "Move to the right one yourself. LivoCue keeps your choice on screen and follows on from there.",
+    q: "What happens if I go off script?",
+    a: "The current slide stays up while you speak freely, and LivoCue picks up again when you return to your material. If you prefer, you can set it to go back to your title slide after a while.",
   },
-  { q: "What happens if I go off script?", a: "The current slide stays up until you come back to your material." },
   {
     q: "Can I use it in a video call or livestream?",
     a: "Yes. Share the presentation window the same way you would share any other window.",
   },
 ];
 
-/* ---------- Small building blocks ---------- */
+/* ---------- Look: a bright page that keeps the app's colours ---------- */
+
+/** The app's tokens, switched to a light palette for this page only. Orange and pink stay as the highlights. */
+const LIGHT: CSSProperties = {
+  "--color-canvas": "#ffffff",
+  "--color-sidebar": "#f6f8f6",
+  "--color-surface": "#ffffff",
+  "--color-surface-2": "#eef2ef",
+  "--color-line": "#e3e9e5",
+  "--color-ink": "#151c1a",
+  "--color-muted": "#56635d",
+} as CSSProperties;
+
+const SLIDE_BG = "bg-[linear-gradient(135deg,#26312d,#151c1a)]";
 
 const primaryButton =
-  "inline-flex items-center justify-center rounded-xl bg-accent font-semibold text-canvas transition hover:bg-accent-hover active:scale-[0.98]";
+  "group inline-flex items-center justify-center gap-2 rounded-full bg-accent font-semibold text-[#151c1a] shadow-[0_8px_24px_-8px_rgba(255,122,31,0.7)] transition hover:-translate-y-0.5 hover:bg-accent-hover active:translate-y-0 active:scale-[0.98]";
 
 function Eyebrow({ children }: { children: string }) {
-  return <span className="text-[13px] uppercase tracking-[0.12em] text-accent">{children}</span>;
+  return (
+    <span className="inline-flex w-fit items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#b84708] shadow-sm">
+      <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+      {children}
+    </span>
+  );
 }
 
 function Highlight({ children }: { children: string }) {
-  return <span className="font-serif font-normal italic text-accent">{children}</span>;
+  return <span className="font-serif font-normal italic text-[#e2610f]">{children}</span>;
 }
 
-/* ---------- Live window ---------- */
+/* ---------- Slide card and the river ---------- */
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
-
-/** Types out what the speaker says, then shows the matching slide, then moves to the next sample. */
-function LiveWindow() {
-  const reduced = usePrefersReducedMotion();
-  const [sceneIndex, setSceneIndex] = useState(0);
-  const [chars, setChars] = useState(0);
-  const [hold, setHold] = useState(0);
-  const scene = SCENES[sceneIndex];
-  const done = chars >= scene.speech.length;
-
-  useEffect(() => {
-    // With reduced motion the speech appears whole and the samples change slowly.
-    const tick = window.setInterval(
-      () => {
-        if (reduced) {
-          setSceneIndex((i) => (i + 1) % SCENES.length);
-          return;
-        }
-        if (!done) setChars((c) => c + 1);
-        else if (hold < 48) setHold((h) => h + 1);
-        else {
-          setSceneIndex((i) => (i + 1) % SCENES.length);
-          setChars(0);
-          setHold(0);
-        }
-      },
-      reduced ? 6000 : 70,
-    );
-    return () => window.clearInterval(tick);
-  }, [reduced, done, hold]);
-
-  const typed = reduced ? scene.speech : scene.speech.slice(0, chars);
-  const showSlide = reduced || (done && hold >= 6);
-
+function SlideCard({ slide }: { slide: Slide }) {
+  const t = THEMES[slide.theme];
   return (
-    <div className="flex min-w-0 flex-col gap-3.5" aria-label="Example of LivoCue following a speaker" role="img">
-      <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-[18px] py-4">
-        <div className="flex items-center justify-between text-xs uppercase tracking-[0.06em] text-muted">
-          <span className="flex items-center gap-2">
-            <span className="size-2 animate-pulse rounded-full bg-pink" />
-            You're saying
-          </span>
-          <span>{scene.place}</span>
-        </div>
-        <p className="min-h-[52px] text-[17px] leading-relaxed">
-          {typed}
-          <span className="ml-0.5 inline-block h-[18px] w-0.5 translate-y-[3px] animate-pulse bg-pink" />
-        </p>
+    <div
+      className="relative aspect-video shrink-0 overflow-hidden rounded-2xl p-5 shadow-[0_18px_40px_-18px_rgba(21,28,26,0.5)] ring-1 ring-black/5"
+      style={{ background: t.bg, color: t.text }}
+    >
+      <span className="absolute -bottom-12 -right-12 size-44 rounded-full" style={{ background: t.shape }} aria-hidden />
+      <span className="absolute -right-4 top-1/3 size-16 rounded-full" style={{ background: t.shape }} aria-hidden />
+      <span
+        className="absolute right-4 top-4 inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-medium"
+        style={{ background: t.chip }}
+      >
+        {slide.tag}
+      </span>
+      <div className="relative flex h-full flex-col justify-end gap-1.5 pt-5">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: t.kicker }}>
+          {slide.kicker}
+        </span>
+        {slide.kind === "stat" && <span className="font-serif text-[44px] leading-none">{slide.value}</span>}
+        <p className={`max-w-[85%] font-serif leading-tight ${slide.kind === "verse" ? "text-[16px]" : "text-[22px]"}`}>{slide.title}</p>
+        {slide.kind === "list" && (
+          <ul className="flex flex-col gap-1 text-[13px]" style={{ color: t.sub }}>
+            {slide.points.map((point) => (
+              <li key={point} className="flex gap-1.5">
+                <span style={{ color: t.kicker }}>•</span>
+                {point}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+    </div>
+  );
+}
 
-      <span className="pl-1 text-xs uppercase tracking-[0.06em] text-muted">Your audience sees</span>
-
-      <div className="relative aspect-video overflow-hidden rounded-2xl border border-line bg-[#0f1513]">
-        <div
-          className={`absolute inset-0 flex flex-col justify-center gap-3.5 px-[9%] py-[8%] transition-opacity duration-500 ${
-            showSlide ? "opacity-100" : "opacity-0"
-          }`}
-        >
-          {scene.kind === "verse" ? (
-            <>
-              <span className="text-xs uppercase tracking-[0.14em] text-accent sm:text-[13px]">{scene.reference}</span>
-              <p className="font-serif text-xl leading-tight sm:text-[30px]">{scene.text}</p>
-            </>
-          ) : (
-            <>
-              <p className="font-serif text-2xl leading-none sm:text-4xl">{scene.title}</p>
-              <span className="h-0.5 w-12 bg-pink" />
-              <ul className="flex flex-col gap-1.5">
-                {scene.points.map((point) => (
-                  <li key={point} className="flex gap-2.5 text-sm text-[#c9d1cd] sm:text-lg">
-                    <span className="text-accent">•</span>
-                    {point}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+/** One row of slides that drifts left or right forever and never stops. */
+function RiverRow({ slides, seconds, reverse }: { slides: Slide[]; seconds: number; reverse?: boolean }) {
+  const copy = (
+    <div className="flex gap-4 pr-4">
+      {slides.map((s) => (
+        <div key={s.title} className="w-[300px] shrink-0 sm:w-[400px]">
+          <SlideCard slide={s} />
         </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="river">
+      <div className={`river-track flex w-max ${reverse ? "river-reverse" : ""}`} style={{ ["--river-seconds" as string]: `${seconds}s` }}>
+        {copy}
+        {copy}
       </div>
+    </div>
+  );
+}
+
+function River() {
+  return (
+    <div
+      className="flex flex-col gap-4 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+      aria-hidden
+    >
+      <RiverRow slides={RIVER[0]} seconds={60} />
+      <RiverRow slides={RIVER[1]} seconds={72} reverse />
+      <RiverRow slides={RIVER[2]} seconds={66} />
     </div>
   );
 }
@@ -222,22 +234,27 @@ function LiveWindow() {
 
 function Header() {
   return (
-    <header className="border-b border-line">
-      <nav className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-[18px]" aria-label="Main">
+    <header className="sticky top-0 z-30 border-b border-line/70 bg-white/80 backdrop-blur-xl">
+      <nav className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-6 py-3.5" aria-label="Main">
         <a href="#top" aria-label="LivoCue home">
           <Logo />
         </a>
-        <div className="hidden items-center gap-7 text-[15px] text-muted md:flex">
-          <a href="#how" className="transition hover:text-ink">How it works</a>
-          <a href="#who" className="transition hover:text-ink">Who it's for</a>
-          <a href="#control" className="transition hover:text-ink">Control</a>
-          <a href="#faq" className="transition hover:text-ink">FAQ</a>
+        <div className="hidden items-center gap-1 rounded-full border border-line bg-white/70 p-1 text-[14px] text-muted shadow-sm md:flex">
+          {[
+            ["#how", "How it works"],
+            ["#who", "Who it's for"],
+            ["#faq", "FAQ"],
+          ].map(([href, label]) => (
+            <a key={href} href={href} className="rounded-full px-4 py-1.5 transition hover:bg-sidebar hover:text-ink">
+              {label}
+            </a>
+          ))}
         </div>
-        <div className="flex items-center gap-3">
-          <Link to="/login" className="px-4 py-2.5 text-[15px] font-medium transition hover:text-accent-hover">
+        <div className="flex items-center gap-1.5">
+          <Link to="/login" className="rounded-full px-4 py-2 text-[14px] font-medium transition hover:bg-sidebar">
             Sign in
           </Link>
-          <Link to="/register" className={`${primaryButton} px-[18px] py-2.5 text-[15px]`}>
+          <Link to="/register" className={`${primaryButton} px-5 py-2 text-[14px]`}>
             Get started
           </Link>
         </div>
@@ -248,27 +265,41 @@ function Header() {
 
 function Hero() {
   return (
-    <section id="top" className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-14 px-6 pb-24 pt-16 md:pt-[88px]">
-      <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-6">
-        <h1 className="text-[40px] font-semibold leading-[1.04] tracking-tight sm:text-[60px]">
-          The presentation assistant that <Highlight>follows your voice.</Highlight>
-        </h1>
-        <p className="max-w-[520px] text-[19px] leading-relaxed text-muted">
-          LivoCue turns your notes and documents into slides before the event. While you speak, it shows the matching
-          slide, verse or quote. You stay in control the whole time.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/register" className={`${primaryButton} px-6 py-[15px] text-base`}>
-            Create your free account
-          </Link>
-          <a href="#how" className="rounded-xl border border-line px-[22px] py-[15px] text-base font-medium transition hover:bg-surface">
-            See how it works
-          </a>
+    <section id="top" className="relative overflow-hidden">
+      <img src="/landing/hero.svg" alt="" className="absolute inset-0 size-full object-cover object-center" />
+      <div className="absolute inset-0 bg-white/30" aria-hidden />
+      <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-white" aria-hidden />
+
+      <div className="relative mx-auto flex max-w-[1200px] flex-col gap-14 px-6 pb-14 pt-14 lg:pt-20">
+        <div className="flex min-w-0 flex-col gap-7">
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-line bg-white/90 px-3.5 py-1.5 text-[13px] font-medium shadow-sm backdrop-blur">
+            <span className="size-2 animate-pulse rounded-full bg-pink" aria-hidden />
+            Prepare · Review · Present
+          </span>
+          <h1 className="text-[42px] font-semibold leading-[1.02] tracking-tight sm:text-[64px]">
+            The presentation assistant that <Highlight>follows your voice.</Highlight>
+          </h1>
+          <p className="max-w-[520px] text-[19px] leading-relaxed text-muted">
+            LivoCue turns your notes and documents into slides before the event. While you speak, it shows the matching
+            slide, verse or quote.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/register" className={`${primaryButton} px-7 py-4 text-base`}>
+              Create your free account
+              <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+            <a href="#how" className="rounded-full border border-line bg-white/90 px-6 py-4 text-base font-medium shadow-sm backdrop-blur transition hover:bg-white">
+              See how it works
+            </a>
+          </div>
+          <p className="text-sm text-muted">Free to start. No card needed.</p>
         </div>
-        <p className="text-sm text-muted">Free to start. No card needed.</p>
       </div>
-      <div className="min-w-0 flex-[1_1_520px]">
-        <LiveWindow />
+      <div className="relative pb-20">
+        <div className="min-w-0">
+          <River />
+          <p className="sr-only">Sample slides for lectures, students, project defences, church services, conferences and business meetings.</p>
+        </div>
       </div>
     </section>
   );
@@ -276,17 +307,25 @@ function Hero() {
 
 function HowItWorks() {
   return (
-    <section id="how" className="scroll-mt-4 border-t border-line bg-sidebar">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-11 px-6 py-[88px]">
-        <div className="flex max-w-[640px] flex-col gap-3">
+    <section id="how" className="scroll-mt-16 bg-sidebar">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-6 py-24">
+        <div className="flex max-w-[640px] flex-col gap-4">
           <Eyebrow>How it works</Eyebrow>
-          <h2 className="text-[32px] font-semibold leading-tight sm:text-[40px]">Prepare, review, present.</h2>
+          <h2 className="text-[34px] font-semibold leading-tight tracking-tight sm:text-[44px]">Prepare, review, present.</h2>
         </div>
         <ol className="grid gap-5 md:grid-cols-3">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-7">
-              <span className="font-serif text-[44px] leading-none text-accent">{i + 1}</span>
-              <h3 className="text-[22px] font-semibold">{step.title}</h3>
+            <li
+              key={step.title}
+              className="group relative flex flex-col gap-4 overflow-hidden rounded-3xl border border-line bg-white p-8 shadow-[0_1px_0_rgba(21,28,26,0.04),0_20px_40px_-28px_rgba(21,28,26,0.25)] transition hover:-translate-y-1 hover:shadow-[0_24px_48px_-24px_rgba(255,122,31,0.35)]"
+            >
+              <span className="absolute right-6 top-3 font-serif text-[88px] leading-none text-accent/10" aria-hidden>
+                {i + 1}
+              </span>
+              <span className="grid size-12 place-items-center rounded-2xl bg-[#fff1e4] text-[#e2610f]">
+                <step.icon className="size-6" aria-hidden />
+              </span>
+              <h3 className="text-[24px] font-semibold">{step.title}</h3>
               <p className="leading-relaxed text-muted">{step.text}</p>
             </li>
           ))}
@@ -299,81 +338,89 @@ function HowItWorks() {
 function WhoItsFor() {
   const [active, setActive] = useState(0);
   const audience = AUDIENCES[active];
+  const t = THEMES[audience.theme];
+
+  // Moves to the next audience by itself. Choosing one restarts the count.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setActive((i) => (i + 1) % AUDIENCES.length), 5000);
+    return () => window.clearTimeout(timer);
+  }, [active]);
   return (
-    <section id="who" className="mx-auto flex max-w-[1200px] scroll-mt-4 flex-col gap-9 px-6 py-[88px]">
-      <div className="flex max-w-[640px] flex-col gap-3">
+    <section id="who" className="mx-auto flex max-w-[1200px] scroll-mt-16 flex-col gap-10 px-6 py-24">
+      <div className="flex max-w-[640px] flex-col gap-4">
         <Eyebrow>Who it's for</Eyebrow>
-        <h2 className="text-[32px] font-semibold leading-tight sm:text-[40px]">Wherever you speak to a room.</h2>
+        <h2 className="text-[34px] font-semibold leading-tight tracking-tight sm:text-[44px]">Wherever you speak to a room.</h2>
       </div>
-      <div className="flex flex-wrap gap-2.5">
+      <div className="flex flex-wrap gap-2.5" role="tablist" aria-label="Audiences">
         {AUDIENCES.map((a, i) => (
           <button
             key={a.label}
             type="button"
-            aria-pressed={i === active}
+            role="tab"
+            aria-selected={i === active}
             onClick={() => setActive(i)}
-            className={`rounded-full border px-[18px] py-[11px] text-[15px] font-medium transition ${
-              i === active ? "border-accent bg-accent text-canvas" : "border-line text-ink hover:bg-surface"
+            className={`rounded-full border px-5 py-2.5 text-[15px] font-medium transition ${
+              i === active
+                ? "border-[#151c1a] bg-[#151c1a] text-white shadow-lg"
+                : "border-line bg-white text-ink hover:border-accent/60 hover:bg-[#fff8f2]"
             }`}
           >
             {a.label}
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-8 rounded-[20px] border border-line bg-surface p-6 sm:p-9" aria-live="polite">
-        <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">
-          <h3 className="text-[28px] font-semibold">{audience.head}</h3>
+      <div
+        className="relative grid items-center gap-8 overflow-hidden rounded-[32px] border border-line bg-gradient-to-br from-[#fff7ef] via-white to-[#fff2f6] p-6 shadow-[0_30px_60px_-40px_rgba(21,28,26,0.35)] sm:p-10 lg:grid-cols-[1fr_1.1fr]"
+        aria-live="polite"
+      >
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-accent/15 blur-3xl" aria-hidden />
+        <div className="relative flex min-w-0 flex-col gap-4">
+          <h3 className="text-[30px] font-semibold leading-tight">{audience.head}</h3>
           <p className="text-[17px] leading-relaxed text-muted">{audience.text}</p>
         </div>
-        <div className="flex aspect-video min-w-0 flex-[1_1_420px] flex-col justify-center gap-2.5 rounded-[14px] border border-line bg-[#0f1513] px-[8%] py-[6%]">
-          <span className="text-xs uppercase tracking-[0.14em] text-accent">{audience.kicker}</span>
-          <p className="font-serif text-2xl leading-snug sm:text-[30px]">{audience.slide}</p>
+        <div
+          key={active}
+          className="relative flex aspect-video min-w-0 animate-[slide-in_0.5s_ease-out] flex-col justify-center gap-3 overflow-hidden rounded-2xl px-[8%] py-[6%] shadow-[0_30px_50px_-24px_rgba(21,28,26,0.5)] ring-1 ring-black/5"
+          style={{ background: t.bg, color: t.text }}
+        >
+          <span className="absolute -bottom-16 -right-16 size-64 rounded-full" style={{ background: t.shape }} aria-hidden />
+          <span className="absolute -right-5 top-1/4 size-24 rounded-full" style={{ background: t.shape }} aria-hidden />
+          <span className="relative text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: t.kicker }}>
+            {audience.kicker}
+          </span>
+          <p className="relative max-w-[85%] font-serif text-2xl leading-snug sm:text-[30px]">{audience.slide}</p>
+          <span className="relative h-0.5 w-12" style={{ background: t.kicker }} aria-hidden />
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Control() {
-  return (
-    <section id="control" className="scroll-mt-4 border-t border-line bg-sidebar">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap gap-12 px-6 py-[88px]">
-        <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">
-          <Eyebrow>Control</Eyebrow>
-          <h2 className="text-[32px] font-semibold leading-tight sm:text-[40px]">You decide what the room sees.</h2>
-          <p className="text-[17px] leading-relaxed text-muted">
-            LivoCue follows along. Whenever you step in, it waits for you and picks up again from where you are.
-          </p>
-        </div>
-        <ul className="grid min-w-0 flex-[1_1_520px] gap-4 sm:grid-cols-2">
-          {CONTROLS.map((c) => (
-            <li key={c.head} className="flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-[22px]">
-              <span className="text-[17px] font-semibold">{c.head}</span>
-              <span className="text-[15px] leading-relaxed text-muted">{c.text}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );
 }
 
 function TrustAndScreens() {
+  const cards = [
+    {
+      icon: ShieldCheck,
+      title: "Your content, checked by you",
+      text: "Every slide comes from the documents you add. Verses appear exactly as written. LivoCue is AI-assisted, and you review every slide before anyone else sees it.",
+    },
+    {
+      icon: MonitorPlay,
+      title: "Works on any screen",
+      text: "Show it on a projector, a TV or a second monitor. You can also share the presentation window in any video call or livestream tool that supports screen sharing.",
+    },
+  ];
   return (
-    <section className="mx-auto grid max-w-[1200px] gap-5 px-6 py-[88px] md:grid-cols-2">
-      <div className="flex flex-col gap-4 rounded-[20px] border border-line p-7 sm:p-9">
-        <h2 className="text-[30px] font-semibold">Your content, checked by you</h2>
-        <p className="leading-relaxed text-muted">
-          Every slide comes from the documents you add. Verses appear exactly as written. LivoCue is AI-assisted, and
-          you review every slide before anyone else sees it.
-        </p>
-      </div>
-      <div className="flex flex-col gap-4 rounded-[20px] border border-line p-7 sm:p-9">
-        <h2 className="text-[30px] font-semibold">Works on any screen</h2>
-        <p className="leading-relaxed text-muted">
-          Show it on a projector, a TV or a second monitor. You can also share the presentation window in any video call
-          or livestream tool that supports screen sharing.
-        </p>
+    <section className="bg-sidebar">
+      <div className="mx-auto grid max-w-[1200px] gap-5 px-6 py-24 md:grid-cols-2">
+        {cards.map((c) => (
+          <div key={c.title} className="flex flex-col gap-4 rounded-3xl border border-line bg-white p-8 shadow-[0_20px_40px_-30px_rgba(21,28,26,0.3)] sm:p-10">
+            <span className="grid size-12 place-items-center rounded-2xl bg-[#e6f8f2] text-[#12906f]">
+              <c.icon className="size-6" aria-hidden />
+            </span>
+            <h2 className="text-[28px] font-semibold leading-tight">{c.title}</h2>
+            <p className="leading-relaxed text-muted">{c.text}</p>
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -381,19 +428,22 @@ function TrustAndScreens() {
 
 function Faq() {
   return (
-    <section id="faq" className="scroll-mt-4 border-t border-line bg-sidebar">
-      <div className="mx-auto flex max-w-[820px] flex-col gap-7 px-6 py-[88px]">
-        <h2 className="text-[32px] font-semibold sm:text-[40px]">Questions</h2>
-        <div>
+    <section id="faq" className="scroll-mt-16">
+      <div className="mx-auto flex max-w-[820px] flex-col gap-8 px-6 py-24">
+        <div className="flex flex-col gap-4">
+          <Eyebrow>FAQ</Eyebrow>
+          <h2 className="text-[34px] font-semibold tracking-tight sm:text-[44px]">Questions</h2>
+        </div>
+        <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-[0_20px_40px_-30px_rgba(21,28,26,0.3)]">
           {FAQS.map((f, i) => (
-            <details key={f.q} open={i === 0} className="group border-b border-line">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-[22px] text-lg font-medium [&::-webkit-details-marker]:hidden">
+            <details key={f.q} open={i === 0} className="group border-b border-line last:border-b-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-7 py-5 text-lg font-medium transition hover:bg-sidebar [&::-webkit-details-marker]:hidden">
                 {f.q}
-                <span className="text-xl text-accent transition group-open:rotate-45" aria-hidden>
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#fff1e4] text-lg text-[#e2610f] transition group-open:rotate-45" aria-hidden>
                   +
                 </span>
               </summary>
-              <p className="pb-[22px] leading-relaxed text-muted">{f.a}</p>
+              <p className="px-7 pb-6 leading-relaxed text-muted">{f.a}</p>
             </details>
           ))}
         </div>
@@ -404,17 +454,23 @@ function Faq() {
 
 function FinalCall() {
   return (
-    <section className="mx-auto flex max-w-[1200px] flex-col items-center gap-5 px-6 py-24 text-center">
-      <h2 className="max-w-[760px] text-[36px] font-semibold leading-[1.08] sm:text-5xl">
-        Prepare your next talk with <Highlight>LivoCue.</Highlight>
-      </h2>
-      <p className="text-lg text-muted">Free to start. No card needed.</p>
-      <Link to="/register" className={`${primaryButton} px-7 py-4 text-[17px]`}>
-        Create your free account
-      </Link>
-      <Link to="/login" className="text-[15px] text-muted transition hover:text-ink">
-        Already have an account? Sign in
-      </Link>
+    <section className="mx-auto max-w-[1200px] px-6 pb-24">
+      <div className={`relative flex flex-col items-center gap-5 overflow-hidden rounded-[36px] ${SLIDE_BG} px-6 py-20 text-center text-[#edf1ee]`}>
+        <div className="absolute -left-20 -top-24 size-80 rounded-full bg-accent/30 blur-3xl" aria-hidden />
+        <div className="absolute -bottom-28 -right-16 size-80 rounded-full bg-pink/25 blur-3xl" aria-hidden />
+        <BookOpenText className="relative size-8 text-accent" aria-hidden />
+        <h2 className="relative max-w-[760px] text-[36px] font-semibold leading-[1.08] tracking-tight sm:text-5xl">
+          Prepare your next talk with <span className="font-serif font-normal italic text-accent">LivoCue.</span>
+        </h2>
+        <p className="relative text-lg text-[#c9d1cd]">Free to start. No card needed.</p>
+        <Link to="/register" className={`${primaryButton} relative px-8 py-4 text-[17px]`}>
+          Create your free account
+          <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+        <Link to="/login" className="relative text-[15px] text-[#c9d1cd] transition hover:text-white">
+          Already have an account? Sign in
+        </Link>
+      </div>
     </section>
   );
 }
@@ -437,13 +493,12 @@ function Footer() {
 /** The public page at "/" for visitors who are not signed in. */
 export function Landing() {
   return (
-    <div className="min-h-full bg-canvas text-ink">
+    <div className="min-h-full bg-white text-ink" style={LIGHT}>
       <Header />
       <main>
         <Hero />
         <HowItWorks />
         <WhoItsFor />
-        <Control />
         <TrustAndScreens />
         <Faq />
         <FinalCall />

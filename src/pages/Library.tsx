@@ -1,7 +1,8 @@
-import { ArrowRight, ClipboardList, Plus, Search, Upload } from "lucide-react";
+import { ArrowRight, ClipboardList, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Cue } from "../components/Brand";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { SlideView } from "../components/SlideView";
 import { Button, PageTitle, StatusPill } from "../components/ui";
 import { dayMonth, greeting, shortDate, timeAgo } from "../lib/format";
@@ -17,24 +18,48 @@ function NewButton() {
 }
 
 function Card({ p }: { p: Presentation }) {
+  const { sessions, deletePresentation } = useStore();
+  const [asking, setAsking] = useState(false);
+  const runs = sessions.filter((s) => s.presentationId === p.id).length;
   const aux = p.slides.filter((s) => s.kind === "aux");
   const quotes = aux.filter((s) => s.layout === "quote").length;
   const verses = aux.filter((s) => s.layout === "scripture").length;
   const detail = [`${p.slides.filter((s) => s.kind === "main").length} slides`, quotes ? `${quotes} quote${quotes > 1 ? "s" : ""}` : "", verses ? `${verses} scripture${verses > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
   return (
-    <Link to={`/p/${p.id}`} className="group block rounded-2xl border border-line bg-surface p-2.5 transition-colors hover:border-faint">
-      <div className="overflow-hidden rounded-xl">
-        <SlideView slide={p.slides[0]!} template={p.template} theme={p.theme} visuals={p.visuals} accent={p.accent} />
-      </div>
-      <div className="flex items-start justify-between gap-3 px-1.5 pb-1 pt-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{p.title}</p>
-          <p className="mt-0.5 truncate text-xs text-muted">{p.category ? `${p.category} · ${detail}` : timeAgo(p.editedAt)}</p>
-          <p className="mt-0.5 text-xs text-faint">{timeAgo(p.editedAt)}</p>
+    <div className="group relative">
+      <Link to={`/p/${p.id}`} className="block rounded-2xl border border-line bg-surface p-2.5 transition-colors hover:border-faint">
+        <div className="overflow-hidden rounded-xl">
+          <SlideView slide={p.slides[0]!} template={p.template} theme={p.theme} visuals={p.visuals} accent={p.accent} />
         </div>
-        <StatusPill status={p.status} />
-      </div>
-    </Link>
+        <div className="flex items-start justify-between gap-3 px-1.5 pb-1 pt-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{p.title}</p>
+            <p className="mt-0.5 truncate text-xs text-muted">{p.category ? `${p.category} · ${detail}` : timeAgo(p.editedAt)}</p>
+            <p className="mt-0.5 text-xs text-faint">{timeAgo(p.editedAt)}</p>
+          </div>
+          <StatusPill status={p.status} />
+        </div>
+      </Link>
+      <button
+        type="button"
+        onClick={() => setAsking(true)}
+        aria-label={`Delete ${p.title}`}
+        title="Delete"
+        className="absolute right-4 top-4 grid size-8 place-items-center rounded-lg bg-black/55 text-white/80 opacity-0 transition-opacity hover:bg-bad/80 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+      {asking && (
+        <ConfirmDelete
+          title={`Delete “${p.title}”?`}
+          option={runs ? `Also delete its ${runs} session record${runs > 1 ? "s" : ""} (summaries and transcripts)` : undefined}
+          onCancel={() => setAsking(false)}
+          onConfirm={(withSessions) => deletePresentation(p.id, withSessions)}
+        >
+          This removes the slides, script and sections from this device and from your account. It cannot be undone.
+        </ConfirmDelete>
+      )}
+    </div>
   );
 }
 

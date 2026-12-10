@@ -47,9 +47,23 @@ export function saveSettingsCloud(uid: string, s: Settings) {
   debounced("settings", () => setDoc(doc(db!, "users", uid, "settings", "main"), s));
 }
 
+/**
+ * Deletes the cloud copy. A save still waiting to be written is cancelled first; otherwise it would
+ * land after the delete and bring the presentation back.
+ */
 export function deletePresentationCloud(uid: string, id: string) {
+  const pending = timers.get(`p:${id}`);
+  if (pending) {
+    clearTimeout(pending);
+    timers.delete(`p:${id}`);
+  }
   if (!db) return;
   deleteDoc(doc(db, "users", uid, "presentations", id)).catch((e) => console.error("Could not delete", e));
+}
+
+export function deleteSessionCloud(uid: string, id: string) {
+  if (!db) return;
+  deleteDoc(doc(db, "users", uid, "sessions", id)).catch((e) => console.error("Could not delete", e));
 }
 
 interface Listeners {

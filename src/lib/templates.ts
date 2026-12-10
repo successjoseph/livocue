@@ -3,6 +3,14 @@ import sanctuary from "../templates/sanctuary.json" with { type: "json" };
 import lecture from "../templates/lecture.json" with { type: "json" };
 import ledger from "../templates/ledger.json" with { type: "json" };
 import workshop from "../templates/workshop.json" with { type: "json" };
+import harvest from "../templates/harvest.json" with { type: "json" };
+import midnight from "../templates/midnight.json" with { type: "json" };
+import campus from "../templates/campus.json" with { type: "json" };
+import clinic from "../templates/clinic.json" with { type: "json" };
+import summit from "../templates/summit.json" with { type: "json" };
+import bloom from "../templates/bloom.json" with { type: "json" };
+import praise from "../templates/praise.json" with { type: "json" };
+import atelier from "../templates/atelier.json" with { type: "json" };
 import type { Layout, Slide } from "./types";
 
 /**
@@ -92,7 +100,7 @@ export interface Template {
 
 export const LAYOUTS: Layout[] = ["title", "statement", "list", "section", "image", "quote", "scripture", "closing"];
 
-export const TEMPLATES: Template[] = [livocue, sanctuary, lecture, ledger, workshop] as Template[];
+export const TEMPLATES: Template[] = [livocue, sanctuary, lecture, ledger, workshop, harvest, midnight, campus, clinic, summit, bloom, praise, atelier] as Template[];
 export const DEFAULT_TEMPLATE = "livocue";
 
 export function getTemplate(id: string | undefined): Template {

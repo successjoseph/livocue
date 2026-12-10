@@ -6,6 +6,7 @@ import { Login, Register } from "./pages/Auth";
 import { Home, Presentations, Sessions } from "./pages/Library";
 import { NewPresentation } from "./pages/NewPresentation";
 import { Presenter } from "./pages/Presenter";
+import { Sections } from "./pages/Sections";
 import { Review } from "./pages/Review";
 import { SessionSummary } from "./pages/SessionSummary";
 import { Settings } from "./pages/Settings";
@@ -40,6 +41,7 @@ export default function App() {
       <Route path="/new" element={<RequireAuth><NewPresentation /></RequireAuth>} />
       <Route path="/p/:id" element={<RequireAuth><Review /></RequireAuth>} />
       <Route path="/p/:id/live" element={<RequireAuth><Presenter /></RequireAuth>} />
+      <Route path="/p/:id/sections" element={<RequireAuth><Sections /></RequireAuth>} />
       <Route path="*" element={<div className="grid h-full place-items-center text-sm text-muted">Page not found.</div>} />
     </Routes>
   );

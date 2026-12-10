@@ -1,3 +1,4 @@
+import type { SectionRef } from "./sections.ts";
 import { CONFIG } from "./config.ts";
 export type Layout = "title" | "statement" | "list" | "section" | "image" | "quote" | "scripture" | "closing";
 /** Colour pair id within the presentation template (for example "chalk" in the LivoCue template). */
@@ -29,6 +30,8 @@ export interface Slide {
   cues?: string[];
   /** The passage from the source notes this slide covers. The speaker mostly talks from these, so the matcher listens for them. */
   notes?: string;
+  /** The document section (DOC-02) this slide was made from. `source` names its file and page. */
+  sectionId?: string;
   /** Scripture slides: true while the verse text has not been filled in from the Bible library. */
   verseMissing?: boolean;
 }
@@ -50,6 +53,8 @@ export interface Presentation {
   script?: string;
   /** "ai" when the documents held notes rather than a speech and the AI wrote the script. */
   scriptSource?: "notes" | "ai";
+  /** The sections the documents were divided into, with file and page (DOC-01, DOC-02). Text is not stored twice. */
+  sections?: SectionRef[];
   slides: Slide[];
 }
 

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, EyeOff, Maximize2, Minimize2, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Maximize2, Minimize2, PictureInPicture2, Quote, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -12,7 +12,7 @@ import { Follower, type FollowState } from "../lib/follow";
 import { mmss } from "../lib/format";
 import { Matcher, words as contentWords, type Decision } from "../lib/matcher";
 import { openPip, pipSupported } from "../lib/pip";
-import { exitFullscreen, screenSizedPopup, toggleFullscreen, useIsFullscreen } from "../lib/fullscreen";
+import { exitFullscreen, toggleFullscreen, useIsFullscreen } from "../lib/fullscreen";
 import { fillVerse, withBody } from "../lib/prepare";
 import { holdSeconds } from "../lib/reading";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
@@ -21,6 +21,7 @@ import { buildScript as buildDeckScript } from "../lib/script";
 import { createPlannedSpeech } from "../lib/speechEngine";
 import type { SpeechPlan } from "../lib/speechSetup";
 import { SpeechCheck } from "../components/SpeechCheck";
+import { WindowButton } from "../components/WindowButton";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
 import { useMicrophone } from "../lib/useMicrophone";
@@ -137,8 +138,9 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
   const returned = useRef(false);
   // After the presenter moves a slide by hand it stays put until the speaker reaches a different part of the script.
   const override = useRef<{ speakerSlide: number } | null>(null);
-  // No microphone at all when presenting by hand.
-  const mic = useMicrophone(settings.microphoneId, plan.engine !== "manual");
+  // LIVE-01: the presenter can stop and restart listening at any time. No microphone at all when presenting by hand.
+  const [listening, setListening] = useState(plan.engine !== "manual");
+  const mic = useMicrophone(settings.microphoneId, listening);
 
   const [sec, setSec] = useState(0);
   const [mainIdx, setMainIdx] = useState(0);
@@ -377,11 +379,15 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
       setEngine("Sample");
       return;
     }
+    if (!listening) {
+      setEngine(plan.engine === "manual" ? "Off" : "Paused");
+      return;
+    }
     setEngine(plan.engine === "manual" ? "Off" : plan.engine === "device" ? "On-device" : plan.engine === "cloud" ? "Cloud" : "Browser service");
     const speech = createPlannedSpeech(plan, { lang: plan.lang, onDevice: plan.engine === "device", phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
     void speech.start();
     return () => speech.stop();
-  }, [source, vocabKey, plan]);
+  }, [source, vocabKey, plan, listening]);
 
   // Each second: count down the auxiliary return and the manual pause, and run the sample script.
   useEffect(() => {
@@ -504,7 +510,15 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
   const compact = (
     <div className="flex h-screen flex-col gap-3 bg-sidebar p-3 text-xs text-ink">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />Live {mmss(sec)}</span>
+        <span className="flex items-center gap-2" role="status">
+          {listening && source === "live" ? <span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden /> : <span className="size-2 rounded-full bg-faint" aria-hidden />}
+          {listening && source === "live" ? "Listening" : "Not listening"} · {mmss(sec)}
+        </span>
+        {plan.engine !== "manual" && source === "live" && (
+          <button onClick={() => setListening((l) => !l)} aria-pressed={!listening} className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-muted hover:text-ink">
+            {listening ? "Pause listening" : "Resume listening"}
+          </button>
+        )}
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}><span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}</span>
         <span className="text-muted">Speech: {engine}</span>
       </div>
@@ -570,7 +584,15 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
         </div>
       )}
       <header className="flex h-12 shrink-0 items-center gap-5 border-b border-line px-5 text-xs">
-        <span className="flex items-center gap-2"><span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />Live {mmss(sec)}</span>
+        <span className="flex items-center gap-2" role="status">
+          {listening && source === "live" ? <span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden /> : <span className="size-2 rounded-full bg-faint" aria-hidden />}
+          {listening && source === "live" ? "Listening" : "Not listening"} · {mmss(sec)}
+        </span>
+        {plan.engine !== "manual" && source === "live" && (
+          <button onClick={() => setListening((l) => !l)} aria-pressed={!listening} className="rounded-full border border-line px-2.5 py-0.5 text-[11px] text-muted hover:text-ink">
+            {listening ? "Pause listening" : "Resume listening"}
+          </button>
+        )}
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}>
           <span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}
           <span className="flex h-3.5 items-end gap-0.5" aria-hidden>{bars.map((h, i) => <span key={i} className="w-0.5 rounded bg-ok" style={{ height: `${h * 100}%` }} />)}</span>
@@ -586,7 +608,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
           {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); if (!full) toggleFullscreen(); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
-          <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", screenSizedPopup())}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
+          <WindowButton deckId={deck.id} />
           <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
       </header>

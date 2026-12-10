@@ -4,6 +4,7 @@ import { Button, Field, Input, PageTitle, Segmented } from "../components/ui";
 import { useStore } from "../lib/store";
 import { BIBLE_TRANSLATIONS, PLAN, type Settings as SettingsType } from "../lib/types";
 import { QualityChecks } from "../components/QualityChecks";
+import { COMMAND_EXAMPLES } from "../lib/commands";
 import { SpeechCheck } from "../components/SpeechCheck";
 
 export function Settings() {
@@ -54,6 +55,12 @@ export function Settings() {
           <div>
             <p className="mb-1.5 text-xs text-muted">After I move slides myself, pause auto-follow for</p>
             <Segmented value={draft.pauseAfterManualSeconds} onChange={(v) => set("pauseAfterManualSeconds", v)} label="Pause auto-follow for" options={[{ value: 5, label: "5s" }, { value: 10, label: "10s" }, { value: 30, label: "30s" }]} />
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-xs text-muted">Spoken commands</p>
+            <Segmented value={draft.spokenCommands === false ? "off" : "on"} onChange={(v) => set("spokenCommands", v === "on")} label="Spoken commands" options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+            <p className="mt-1.5 text-[11px] leading-relaxed text-faint">Say a command on its own, such as {COMMAND_EXAMPLES.slice(0, 5).map((c) => `“${c}”`).join(", ")}. A sentence that only contains the words does nothing.</p>
           </div>
 
           <div>

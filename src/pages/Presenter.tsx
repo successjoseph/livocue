@@ -21,6 +21,7 @@ import { buildScript as buildDeckScript } from "../lib/script";
 import { createPlannedSpeech } from "../lib/speechEngine";
 import type { SpeechPlan } from "../lib/speechSetup";
 import { SpeechCheck } from "../components/SpeechCheck";
+import { parseCommand, type Command } from "../lib/commands";
 import { WindowButton } from "../components/WindowButton";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
@@ -177,6 +178,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
   const lastAi = useRef(0);
   const aiCalls = useRef(0);
   const lastAux = useRef({ id: "", at: 0 });
+  const commandRef = useRef<(c: Command) => string>(() => "");
 
   const publish = useCallback(() => {
     channel.current?.send({ slide: stateRef.current.slide, theme: deck.theme, visuals: deck.visuals, blank: stateRef.current.blank });
@@ -306,6 +308,14 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
       if (e.kind !== "final" || !e.text) return;
 
       setInterim("");
+      // AIL-03: a whole segment that is a command acts like the matching button. Ordinary speech never does.
+      const command = settings.spokenCommands === false ? null : parseCommand(e.text);
+      if (command) {
+        const done = commandRef.current(command);
+        setNote(`Spoken command: ${done}`);
+        setLines((l) => [...l, { t: mmss(live.current.sec), text: e.text, slideLabel: `Command · ${done}` }]);
+        return;
+      }
       const { sec: t, mainIdx: idx, auto: follow, pauseLeft: paused } = live.current;
       const canMove = follow && paused === 0;
       followSpeech(contentWords(e.text), true);
@@ -335,7 +345,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
       setLines((l) => [...l, { t: mmss(t), text: e.text, quote, slideLabel }]);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matcher, deck, mains, settings.whenNothingMatches, showMain, showAux, follower, followSpeech],
+    [matcher, deck, mains, settings.whenNothingMatches, settings.spokenCommands, showMain, showAux, follower, followSpeech],
   );
 
   /** A verse the speaker named that is not in the deck: look it up in the Bible library. */
@@ -423,6 +433,50 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
     // The reader keeps following the speaker. The slide the presenter chose stays until the speaker moves on.
     if (follower) override.current = { speakerSlide: follower.state().slide };
   }, [mains, matcher, settings.pauseAfterManualSeconds, follower]);
+
+  // Spoken commands (AIL-03) run the same actions as the buttons and keys. Returns what was done.
+  const lastShown = useRef<Partial<Record<"scripture" | "quote" | "any", Slide>>>({});
+  useEffect(() => {
+    if (!aux) return;
+    lastShown.current.any = aux;
+    if (aux.layout === "scripture" || aux.layout === "quote") lastShown.current[aux.layout] = aux;
+  }, [aux]);
+  commandRef.current = (c: Command): string => {
+    const idx = live.current.mainIdx;
+    switch (c.kind) {
+      case "next":
+        manual(aux ? idx : idx + 1);
+        return aux ? "Back to the slide" : "Next slide";
+      case "previous":
+        manual(aux ? idx : idx - 1);
+        return aux ? "Back to the slide" : "Previous slide";
+      case "first":
+        manual(0);
+        return "Title slide";
+      case "last":
+        manual(mains.length - 1);
+        return "Closing slide";
+      case "slide":
+        if (c.number > mains.length) return `There is no slide ${c.number}`;
+        manual(c.number - 1);
+        return `Slide ${c.number}`;
+      case "again": {
+        const s = lastShown.current[c.what];
+        if (!s) return c.what === "quote" ? "No quote shown yet" : "No verse shown yet";
+        shown.current.add(s.id);
+        setAux(s);
+        setAuxLeft(holdSeconds(s));
+        setPauseLeft(settings.pauseAfterManualSeconds);
+        return label(deck, s);
+      }
+      case "blank":
+        setBlank(true);
+        return "Screen blanked";
+      case "unblank":
+        setBlank(false);
+        return "Screen shown";
+    }
+  };
 
   const openControls = useCallback(async () => {
     if (pipRef.current) return;

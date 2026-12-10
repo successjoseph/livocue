@@ -97,6 +97,8 @@ export interface Settings {
   pauseAfterManualSeconds: 5 | 10 | 30;
   /** Slide transitions in the presentation window. Missing means on. */
   transitions?: boolean;
+  /** Spoken navigation commands such as "next slide" and "show that verse again" (AIL-03). Missing means on. */
+  spokenCommands?: boolean;
 }
 
 export const PLAN = CONFIG.plan;

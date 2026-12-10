@@ -1,7 +1,9 @@
 export type Layout = "title" | "statement" | "list" | "section" | "image" | "quote" | "scripture" | "closing";
-export type Theme = "chalk" | "paper" | "bold";
+/** Colour pair id within the presentation template (for example "chalk" in the LivoCue template). */
+export type Theme = string;
 export type Visuals = "illustrations" | "photos" | "abstract" | "none";
-export type Accent = "valley-dusk" | "canopy";
+/** Accent id within the presentation template. */
+export type Accent = string;
 export type Variant = "left" | "centred";
 export type DeckStatus = "ready" | "draft" | "preparing";
 
@@ -19,6 +21,8 @@ export interface Slide {
   needsAttribution?: boolean;
   reference?: string;
   variant: Variant;
+  /** Which arrangement of the layout to draw. Set by the template engine so repeated layouts look different. */
+  arrangement?: number;
   source?: string;
   /** Short phrases the speaker is likely to say when this slide belongs on screen. Used by the live matcher. */
   cues?: string[];
@@ -33,6 +37,8 @@ export interface Presentation {
   title: string;
   presenter: string;
   category: string;
+  /** Template id (a file in src/templates). Missing on older presentations, which use the LivoCue template. */
+  template?: string;
   theme: Theme;
   visuals: Visuals;
   accent: Accent;
@@ -81,6 +87,8 @@ export interface Settings {
   bibleTranslation: string;
   whenNothingMatches: "keep" | "title";
   pauseAfterManualSeconds: 5 | 10 | 30;
+  /** Slide transitions in the presentation window. Missing means on. */
+  transitions?: boolean;
 }
 
 export const PLAN = { name: "Free", maxFiles: 5, maxFileMb: 5 } as const;

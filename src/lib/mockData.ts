@@ -69,7 +69,7 @@ const filler = (title: string, presenter: string): Slide[] => [
 ];
 
 const make = (
-  p: Pick<Presentation, "id" | "title" | "presenter" | "category" | "theme" | "visuals" | "status" | "editedAt" | "files"> & {
+  p: Pick<Presentation, "id" | "title" | "presenter" | "category" | "theme" | "visuals" | "status" | "editedAt" | "files"> & Partial<Pick<Presentation, "template" | "accent">> & {
     slides: Slide[];
   },
 ): Presentation => ({ accent: "valley-dusk", ...p });
@@ -80,19 +80,19 @@ export const seedPresentations: Presentation[] = [
     visuals: "illustrations", status: "ready", editedAt: now - 2 * H, files: ["q4-report.pdf", "investor-notes.docx"], slides: q4Slides,
   }),
   make({
-    id: "shepherd", title: "Sunday Service: The Good Shepherd", presenter: "Pastor Ade", category: "Church service", theme: "paper",
+    id: "shepherd", title: "Sunday Service: The Good Shepherd", presenter: "Pastor Ade", category: "Church service", template: "sanctuary", theme: "linen", accent: "gold",
     visuals: "illustrations", status: "draft", editedAt: now - 1 * D, files: ["sermon-notes.docx"], slides: shepherd,
   }),
   make({
-    id: "netsec", title: "Network Security in Nigerian SMEs", presenter: "Tolu Adebayo", category: "Project defence", theme: "chalk",
+    id: "netsec", title: "Network Security in Nigerian SMEs", presenter: "Tolu Adebayo", category: "Project defence", template: "lecture", theme: "whiteboard", accent: "ink-blue",
     visuals: "photos", status: "preparing", editedAt: now - 3 * D, files: ["thesis-chapter-4.pdf"], slides: filler("Network Security in Nigerian SMEs", "Tolu Adebayo"),
   }),
   make({
-    id: "pitch", title: "Pitch: Yellow Basket for Offices", presenter: "Tolu Adebayo", category: "Sales pitch", theme: "paper",
+    id: "pitch", title: "Pitch: Yellow Basket for Offices", presenter: "Tolu Adebayo", category: "Sales pitch", template: "ledger", theme: "slate", accent: "emerald",
     visuals: "illustrations", status: "draft", editedAt: now - 4 * D, files: ["pitch-notes.docx"], slides: filler("Fresh food for your office, every week", "Tolu Adebayo"),
   }),
   make({
-    id: "onboarding", title: "Onboarding 101", presenter: "Tolu Adebayo", category: "Training session", theme: "paper",
+    id: "onboarding", title: "Onboarding 101", presenter: "Tolu Adebayo", category: "Training session", template: "workshop", theme: "cream", accent: "coral",
     visuals: "illustrations", status: "ready", editedAt: now - 6 * D, files: ["handbook.pdf"], slides: filler("Welcome to the team", "Tolu Adebayo"),
   }),
 ];

@@ -24,7 +24,7 @@ function Card({ p }: { p: Presentation }) {
   return (
     <Link to={`/p/${p.id}`} className="group block rounded-2xl border border-line bg-surface p-2.5 transition-colors hover:border-faint">
       <div className="overflow-hidden rounded-xl">
-        <SlideView slide={p.slides[0]!} theme={p.theme} visuals={p.visuals} accent={p.accent} />
+        <SlideView slide={p.slides[0]!} template={p.template} theme={p.theme} visuals={p.visuals} accent={p.accent} />
       </div>
       <div className="flex items-start justify-between gap-3 px-1.5 pb-1 pt-3">
         <div className="min-w-0">

@@ -1,0 +1,313 @@
+{
+  "id": "lecture",
+  "name": "Lecture Hall",
+  "version": 1,
+  "description": "Clear and structured: a coloured top band, numbered points and plenty of room for reading.",
+  "suits": [
+    "Lecture",
+    "Class",
+    "Project defence",
+    "Conference talk"
+  ],
+  "palettes": [
+    {
+      "id": "whiteboard",
+      "name": "Whiteboard",
+      "mode": "light",
+      "background": "#FBFBF8",
+      "stops": [
+        "#FBFBF8"
+      ],
+      "ink": "#1B2A41",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(27,42,65,.05)",
+      "contrast": {
+        "ink": 13.93,
+        "muted": 5.71
+      }
+    },
+    {
+      "id": "chalkboard",
+      "name": "Chalkboard",
+      "mode": "dark",
+      "background": "#1F2D27",
+      "stops": [
+        "#1F2D27"
+      ],
+      "ink": "#EEF2EA",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(238,242,234,.06)",
+      "contrast": {
+        "ink": 12.66,
+        "muted": 7.31
+      }
+    }
+  ],
+  "accents": [
+    {
+      "id": "ink-blue",
+      "name": "Ink Blue",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#8FB8FF,#B7D0FF)",
+        "solid": "#8FB8FF"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#2F6FDB,#1F55B5)",
+        "solid": "#2F6FDB"
+      },
+      "contrast": {
+        "whiteboard": 4.59,
+        "chalkboard": 7.16
+      }
+    },
+    {
+      "id": "marker-red",
+      "name": "Marker Red",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#FF8F86,#FFB0A8)",
+        "solid": "#FF8F86"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#C8352A,#A62A21)",
+        "solid": "#C8352A"
+      },
+      "contrast": {
+        "whiteboard": 5.07,
+        "chalkboard": 6.51
+      }
+    }
+  ],
+  "fonts": {
+    "heading": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 650
+    },
+    "body": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 400
+    },
+    "quote": {
+      "family": "Instrument Serif",
+      "css": "var(--font-serif)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource/instrument-serif",
+      "weight": 400
+    }
+  },
+  "type": {
+    "title": 6,
+    "heading": 4.4,
+    "statement": 6,
+    "supporting": 2.4,
+    "listItem": 2.3,
+    "label": 1.1,
+    "quote": 4.4,
+    "verse": 4.4,
+    "source": 1,
+    "minimum": 1.6
+  },
+  "style": {
+    "radius": 0,
+    "rule": "none",
+    "listMarker": "number",
+    "decoration": "band",
+    "headingCase": "none",
+    "headingTracking": "-0.015em",
+    "gradientHeadings": false,
+    "quoteMark": "bar"
+  },
+  "layouts": {
+    "title": {
+      "use": "First slide",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "title",
+          "maxLines": 2,
+          "maxChars": 70
+        },
+        {
+          "name": "presenter",
+          "maxChars": 60
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "statement": {
+      "use": "One main idea",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "supporting",
+          "maxChars": 500
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 2
+    },
+    "list": {
+      "use": "Two to four points",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "items",
+          "minItems": 2,
+          "maxItems": 4,
+          "maxChars": 90
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 2
+    },
+    "section": {
+      "use": "Divider between parts",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 12
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "image": {
+      "use": "Heading with a picture",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 10
+        },
+        {
+          "name": "supporting",
+          "maxChars": 200
+        },
+        {
+          "name": "picture"
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 1
+    },
+    "quote": {
+      "use": "A quotation, shown only when spoken",
+      "areas": [
+        {
+          "name": "quotation",
+          "maxChars": 300
+        },
+        {
+          "name": "author",
+          "maxChars": 60,
+          "whenMissing": "Add attribution"
+        },
+        {
+          "name": "authorNote",
+          "maxChars": 80
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "scripture": {
+      "use": "A Bible passage, shown only when spoken",
+      "areas": [
+        {
+          "name": "reference",
+          "maxChars": 40,
+          "alwaysVisible": true
+        },
+        {
+          "name": "verse",
+          "maxChars": 1400,
+          "fit": "steps"
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "closing": {
+      "use": "Last slide",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 6
+        },
+        {
+          "name": "supporting",
+          "maxChars": 120
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    }
+  },
+  "picture": {
+    "position": "right",
+    "ratio": "4:3",
+    "width": 36,
+    "safeMargin": 6,
+    "fallback": "gradient-shape",
+    "supplied": [],
+    "suppliedFormat": "PNG or SVG diagrams, WebP photos, at least 1600 px wide, licence must allow redistribution"
+  },
+  "fitting": {
+    "overflow": "shrink-then-ellipsis",
+    "stepFactor": 0.88,
+    "minimum": 1.6,
+    "longestTitleChars": 70,
+    "longestHeadingChars": 80
+  },
+  "motion": {
+    "transition": "cut",
+    "ms": 0,
+    "overlay": "fade",
+    "overlayMs": 180,
+    "canDisable": true
+  }
+}

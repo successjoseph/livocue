@@ -5,6 +5,7 @@ import { SlideView } from "../components/SlideView";
 import { openDisplayChannel, type DisplayState } from "../lib/channel";
 import { toggleFullscreen, useIsFullscreen } from "../lib/fullscreen";
 import { useStore } from "../lib/store";
+import { getTemplate } from "../lib/templates";
 
 /**
  * The presentation window. Shows slides only: no controls, notes or transcript.
@@ -12,7 +13,7 @@ import { useStore } from "../lib/store";
  */
 export function AudienceWindow() {
   const { id = "" } = useParams();
-  const { presentations } = useStore();
+  const { presentations, settings } = useStore();
   const deck = presentations.find((p) => p.id === id);
   const [state, setState] = useState<DisplayState | null>(null);
   const full = useIsFullscreen();
@@ -50,6 +51,12 @@ export function AudienceWindow() {
   if (!deck) return <div className="grid h-full place-items-center bg-black text-sm text-muted">This presentation could not be found.</div>;
 
   const slide = state?.slide ?? deck.slides[0];
+  // Template motion: main slides use the template transition; quotes and scripture fade in as a quick overlay.
+  const motion = getTemplate(deck.template).motion;
+  const overlay = slide?.kind === "aux";
+  const kind = settings.transitions === false ? "cut" : overlay ? "fade" : motion.transition;
+  const ms = overlay ? motion.overlayMs : motion.ms;
+  const animation = kind === "cut" || ms === 0 ? undefined : `lc-${kind} ${ms}ms ease-out`;
 
   return (
     <div className="group relative grid h-full w-full place-items-center bg-black" title="Press F or double-click for full screen" onDoubleClick={() => toggleFullscreen()}>
@@ -59,8 +66,8 @@ export function AudienceWindow() {
         </button>
       )}
       {state?.blank || !slide ? null : (
-        <div className="w-full" style={{ maxWidth: "calc(100vh * 16 / 9)" }}>
-          <SlideView slide={slide} theme={state?.theme ?? deck.theme} visuals={state?.visuals ?? deck.visuals} accent={deck.accent} />
+        <div key={slide.id} className="w-full" style={{ maxWidth: "calc(100vh * 16 / 9)", animation }}>
+          <SlideView slide={slide} template={deck.template} theme={state?.theme ?? deck.theme} visuals={state?.visuals ?? deck.visuals} accent={deck.accent} />
         </div>
       )}
     </div>

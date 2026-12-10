@@ -1,0 +1,333 @@
+{
+  "id": "livocue",
+  "name": "LivoCue",
+  "version": 1,
+  "description": "The original look: warm glow, bold gradient headings and icon cards.",
+  "suits": [
+    "General",
+    "Investor update",
+    "Project defence",
+    "Sales pitch"
+  ],
+  "palettes": [
+    {
+      "id": "chalk",
+      "name": "Chalk",
+      "mode": "dark",
+      "background": "radial-gradient(90% 120% at 100% 0%, rgba(255,92,64,.55), rgba(255,92,64,0) 58%), radial-gradient(70% 70% at 0% 100%, rgba(255,160,40,.14), transparent 60%), #1c2421",
+      "stops": [
+        "#1c2421",
+        "#6a3a2e"
+      ],
+      "ink": "#F6F2EA",
+      "mutedAlpha": 0.7,
+      "panel": "rgba(255,255,255,.07)",
+      "contrast": {
+        "ink": 8.33,
+        "muted": 5.01
+      }
+    },
+    {
+      "id": "paper",
+      "name": "Paper",
+      "mode": "light",
+      "background": "#F4EEDF",
+      "stops": [
+        "#F4EEDF"
+      ],
+      "ink": "#1F2623",
+      "mutedAlpha": 0.7,
+      "panel": "rgba(31,38,35,.07)",
+      "contrast": {
+        "ink": 13.34,
+        "muted": 5.36
+      }
+    },
+    {
+      "id": "bold",
+      "name": "Bold",
+      "mode": "dark",
+      "background": "linear-gradient(135deg,#B0174F 0%,#A33E00 100%)",
+      "stops": [
+        "#B0174F",
+        "#A33E00"
+      ],
+      "ink": "#FFFFFF",
+      "mutedAlpha": 0.88,
+      "panel": "rgba(255,255,255,.16)",
+      "contrast": {
+        "ink": 6.47,
+        "muted": 5.38
+      }
+    }
+  ],
+  "accents": [
+    {
+      "id": "valley-dusk",
+      "name": "Valley Dusk",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#FF3D77,#FF9A1F)",
+        "solid": "#FF9A1F"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#C2185B,#B34700)",
+        "solid": "#B34700"
+      },
+      "contrast": {
+        "chalk": 4.38,
+        "paper": 4.75,
+        "bold": 3.05
+      }
+    },
+    {
+      "id": "canopy",
+      "name": "Canopy",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#35C9A0,#A3E635)",
+        "solid": "#35C9A0"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#0B7A5A,#4D7C0F)",
+        "solid": "#0B7A5A"
+      },
+      "contrast": {
+        "chalk": 4.44,
+        "paper": 4.6,
+        "bold": 3.08
+      }
+    }
+  ],
+  "fonts": {
+    "heading": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 600
+    },
+    "body": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 400
+    },
+    "quote": {
+      "family": "Instrument Serif",
+      "css": "var(--font-serif)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource/instrument-serif",
+      "weight": 400
+    }
+  },
+  "type": {
+    "title": 6.4,
+    "heading": 5.2,
+    "statement": 8,
+    "supporting": 2.6,
+    "listItem": 2.3,
+    "label": 1.1,
+    "quote": 5,
+    "verse": 5,
+    "source": 1,
+    "minimum": 1.6
+  },
+  "style": {
+    "radius": 1,
+    "rule": "bar",
+    "listMarker": "icon",
+    "decoration": "none",
+    "headingCase": "none",
+    "headingTracking": "-0.01em",
+    "gradientHeadings": true,
+    "quoteMark": "serif"
+  },
+  "layouts": {
+    "title": {
+      "use": "First slide",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "title",
+          "maxLines": 2,
+          "maxChars": 70
+        },
+        {
+          "name": "presenter",
+          "maxChars": 60
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "statement": {
+      "use": "One main idea",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "supporting",
+          "maxChars": 500
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 2
+    },
+    "list": {
+      "use": "Two to four points",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "items",
+          "minItems": 2,
+          "maxItems": 4,
+          "maxChars": 90
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 2
+    },
+    "section": {
+      "use": "Divider between parts",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 12
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "image": {
+      "use": "Heading with a picture",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 10
+        },
+        {
+          "name": "supporting",
+          "maxChars": 200
+        },
+        {
+          "name": "picture"
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 1
+    },
+    "quote": {
+      "use": "A quotation, shown only when spoken",
+      "areas": [
+        {
+          "name": "quotation",
+          "maxChars": 300
+        },
+        {
+          "name": "author",
+          "maxChars": 60,
+          "whenMissing": "Add attribution"
+        },
+        {
+          "name": "authorNote",
+          "maxChars": 80
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "scripture": {
+      "use": "A Bible passage, shown only when spoken",
+      "areas": [
+        {
+          "name": "reference",
+          "maxChars": 40,
+          "alwaysVisible": true
+        },
+        {
+          "name": "verse",
+          "maxChars": 1400,
+          "fit": "steps"
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "closing": {
+      "use": "Last slide",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 6
+        },
+        {
+          "name": "supporting",
+          "maxChars": 120
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    }
+  },
+  "picture": {
+    "position": "right",
+    "ratio": "1:1",
+    "width": 30,
+    "safeMargin": 6,
+    "fallback": "gradient-shape",
+    "supplied": [],
+    "suppliedFormat": "WebP or PNG, at least 1200 px on the long side, licence must allow redistribution"
+  },
+  "fitting": {
+    "overflow": "shrink-then-ellipsis",
+    "stepFactor": 0.88,
+    "minimum": 1.6,
+    "longestTitleChars": 70,
+    "longestHeadingChars": 80
+  },
+  "motion": {
+    "transition": "fade",
+    "ms": 300,
+    "overlay": "fade",
+    "overlayMs": 180,
+    "canDisable": true
+  }
+}

@@ -2,6 +2,7 @@ import { aiPrepare, type AiSlide } from "./ai";
 import { BIBLE_NAME, verseText } from "./bible";
 import { parseSlideReference } from "./scripture";
 import { isHeadingLine, splitSentences } from "./script";
+import { assignArrangements, getTemplate } from "./templates";
 import type { Accent, Layout, Presentation, Slide, Theme, Visuals } from "./types";
 
 export interface PrepareInput {
@@ -10,6 +11,8 @@ export interface PrepareInput {
   files: string[];
   /** Plain text from pasted notes or text files. Empty when only binary files were added. */
   text: string;
+  /** Template id (a file in src/templates). */
+  template: string;
   theme: Theme;
   visuals: Visuals;
   accent: Accent;
@@ -37,13 +40,14 @@ export async function prepareDeckAI(input: PrepareInput): Promise<Presentation> 
     title: input.title,
     presenter: input.presenter,
     category,
+    template: input.template,
     theme: input.theme,
     visuals: input.visuals,
     accent: input.accent,
     status: "ready",
     editedAt: Date.now(),
     files: input.files,
-    slides,
+    slides: assignArrangements(slides, input.template),
   };
 }
 
@@ -161,13 +165,18 @@ export function prepareDeck(input: PrepareInput): Presentation {
     title: input.title,
     presenter: input.presenter,
     category: "Presentation",
+    template: input.template,
     theme: input.theme,
     visuals: input.visuals,
     accent: input.accent,
     status: "ready",
     editedAt: Date.now(),
     files: input.files,
-    slides,
+    // The local builder has no AI to choose alignment, so it uses the template's preferred variant.
+    slides: assignArrangements(
+      slides.map((s) => ({ ...s, variant: getTemplate(input.template).style.defaultVariant ?? s.variant })),
+      input.template,
+    ),
   };
 }
 

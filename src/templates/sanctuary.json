@@ -1,0 +1,317 @@
+{
+  "id": "sanctuary",
+  "name": "Sanctuary",
+  "version": 1,
+  "description": "Quiet and reverent: deep indigo or linen, gold rules and serif headings. Built for scripture.",
+  "suits": [
+    "Church service",
+    "Bible study",
+    "Devotional"
+  ],
+  "palettes": [
+    {
+      "id": "vigil",
+      "name": "Vigil",
+      "mode": "dark",
+      "background": "radial-gradient(60% 80% at 50% 0%, rgba(224,176,79,.16), transparent 65%), #14182B",
+      "stops": [
+        "#14182B",
+        "#2a2a33"
+      ],
+      "ink": "#F3EBDD",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(243,235,221,.06)",
+      "contrast": {
+        "ink": 12.01,
+        "muted": 6.99
+      }
+    },
+    {
+      "id": "linen",
+      "name": "Linen",
+      "mode": "light",
+      "background": "#F7F1E6",
+      "stops": [
+        "#F7F1E6"
+      ],
+      "ink": "#2A2333",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(42,35,51,.06)",
+      "contrast": {
+        "ink": 13.47,
+        "muted": 5.69
+      }
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "mode": "dark",
+      "background": "linear-gradient(180deg,#2B1B3D 0%,#14182B 100%)",
+      "stops": [
+        "#2B1B3D",
+        "#14182B"
+      ],
+      "ink": "#F3EBDD",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(243,235,221,.07)",
+      "contrast": {
+        "ink": 13.37,
+        "muted": 7.56
+      }
+    }
+  ],
+  "accents": [
+    {
+      "id": "gold",
+      "name": "Gold",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#E0B04F,#F2D58A)",
+        "solid": "#E0B04F"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#8A5A12,#A66F1A)",
+        "solid": "#8A5A12"
+      },
+      "contrast": {
+        "vigil": 7.1,
+        "linen": 5.26,
+        "vesper": 7.91
+      }
+    }
+  ],
+  "fonts": {
+    "heading": {
+      "family": "Instrument Serif",
+      "css": "var(--font-serif)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource/instrument-serif",
+      "weight": 400
+    },
+    "body": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 400
+    },
+    "quote": {
+      "family": "Instrument Serif",
+      "css": "var(--font-serif)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource/instrument-serif",
+      "weight": 400
+    }
+  },
+  "type": {
+    "title": 7,
+    "heading": 5.6,
+    "statement": 7,
+    "supporting": 2.4,
+    "listItem": 2.4,
+    "label": 1.1,
+    "quote": 4.8,
+    "verse": 4.6,
+    "source": 1,
+    "minimum": 1.6
+  },
+  "style": {
+    "radius": 0.4,
+    "rule": "line",
+    "listMarker": "dash",
+    "decoration": "frame",
+    "headingCase": "none",
+    "headingTracking": "0",
+    "gradientHeadings": false,
+    "quoteMark": "serif",
+    "defaultVariant": "centred"
+  },
+  "layouts": {
+    "title": {
+      "use": "First slide",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "title",
+          "maxLines": 2,
+          "maxChars": 70
+        },
+        {
+          "name": "presenter",
+          "maxChars": 60
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "statement": {
+      "use": "One main idea",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "supporting",
+          "maxChars": 500
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 2
+    },
+    "list": {
+      "use": "Two to four points",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "items",
+          "minItems": 2,
+          "maxItems": 4,
+          "maxChars": 90
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 2
+    },
+    "section": {
+      "use": "Divider between parts",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 12
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "image": {
+      "use": "Heading with a picture",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 10
+        },
+        {
+          "name": "supporting",
+          "maxChars": 200
+        },
+        {
+          "name": "picture"
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 1
+    },
+    "quote": {
+      "use": "A quotation, shown only when spoken",
+      "areas": [
+        {
+          "name": "quotation",
+          "maxChars": 300
+        },
+        {
+          "name": "author",
+          "maxChars": 60,
+          "whenMissing": "Add attribution"
+        },
+        {
+          "name": "authorNote",
+          "maxChars": 80
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "scripture": {
+      "use": "A Bible passage, shown only when spoken",
+      "areas": [
+        {
+          "name": "reference",
+          "maxChars": 40,
+          "alwaysVisible": true
+        },
+        {
+          "name": "verse",
+          "maxChars": 1400,
+          "fit": "steps"
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "closing": {
+      "use": "Last slide",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 6
+        },
+        {
+          "name": "supporting",
+          "maxChars": 120
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    }
+  },
+  "picture": {
+    "position": "right",
+    "ratio": "4:5",
+    "width": 26,
+    "safeMargin": 7,
+    "fallback": "gradient-shape",
+    "supplied": [],
+    "suppliedFormat": "WebP or PNG, at least 1200 px tall, licence must allow redistribution"
+  },
+  "fitting": {
+    "overflow": "shrink-then-ellipsis",
+    "stepFactor": 0.88,
+    "minimum": 1.6,
+    "longestTitleChars": 70,
+    "longestHeadingChars": 80
+  },
+  "motion": {
+    "transition": "fade",
+    "ms": 450,
+    "overlay": "fade",
+    "overlayMs": 180,
+    "canDisable": true
+  }
+}

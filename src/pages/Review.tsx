@@ -105,7 +105,7 @@ export function Review() {
                   className={`flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-colors ${s.id === selected ? "border-accent/60 bg-surface-2" : s.needsAttribution && !s.author ? "border-warn/50 bg-warn/5" : "border-transparent hover:bg-surface"}`}
                 >
                   <span className="w-3 shrink-0 text-center text-[11px] text-faint">{tab === "main" ? i + 1 : ""}</span>
-                  <span className="w-[72px] shrink-0 overflow-hidden rounded ring-1 ring-white/10"><SlideView slide={s} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></span>
+                  <span className="w-[72px] shrink-0 overflow-hidden rounded ring-1 ring-white/10"><SlideView slide={s} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></span>
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-xs font-medium leading-snug">{s.heading}</span>
                     <span className={`block text-[11px] ${s.needsAttribution && !s.author ? "text-warn" : "text-muted"}`}>
@@ -126,7 +126,7 @@ export function Review() {
                 {slide.source && <span className="rounded-full border border-line px-3 py-1">Source: {slide.source}</span>}
               </div>
               <div className="overflow-hidden rounded-xl ring-1 ring-white/10">
-                <SlideView slide={slide} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} showSource />
+                <SlideView slide={slide} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} showSource />
               </div>
             </div>
           ) : (

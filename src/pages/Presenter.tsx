@@ -481,10 +481,10 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       <div className="flex min-h-0 flex-1 gap-3">
         <div className="flex w-[44%] min-w-0 flex-col gap-2">
         <div className={`relative overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
-          {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+          {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
           {next && (
             <div className="absolute bottom-2 right-2 w-[30%] overflow-hidden rounded-md shadow-lg ring-1 ring-white/30">
-              <SlideView slide={next} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+              <SlideView slide={next} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
               <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[9px] uppercase tracking-wide text-white">Next</span>
             </div>
           )}
@@ -521,7 +521,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <div className="fixed inset-0 z-50 grid place-items-center bg-black" role="dialog" aria-label="Presentation">
           {blank ? null : (
             <div className="w-full" style={{ maxWidth: "calc(100vh * 16 / 9)" }}>
-              <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+              <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
             </div>
           )}
           <div className="absolute right-3 top-3 flex items-center gap-2">
@@ -569,7 +569,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
           </div>
           <div className={`rounded-xl p-0.5 ${blank ? "bg-surface-2" : "bg-gradient-to-br from-pink via-accent to-warn shadow-[0_0_60px_-10px_rgba(255,122,31,.45)]"}`}>
             <div className="overflow-hidden rounded-[10px] bg-black">
-              {blank ? <div className="grid aspect-video place-items-center text-sm text-muted">Screen is blank. Press B to bring it back.</div> : <SlideView slide={current} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+              {blank ? <div className="grid aspect-video place-items-center text-sm text-muted">Screen is blank. Press B to bring it back.</div> : <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
             </div>
           </div>
           <p className="mt-3 min-h-4 text-xs text-muted">{note && <><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</>}</p>
@@ -579,7 +579,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <aside className="flex min-h-0 flex-col gap-4">
           <div>
             <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Up next · Slide {Math.min(mainIdx + 2, mains.length)}</p>
-            {next ? <div className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={next} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div> : <p className="text-sm text-muted">This is the last slide.</p>}
+            {next ? <div className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={next} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div> : <p className="text-sm text-muted">This is the last slide.</p>}
           </div>
           <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface p-4">
             <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
@@ -604,7 +604,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             {mains.map((s, i) => (
               <li key={s.id} className="shrink-0">
                 <button onClick={() => manual(i)} aria-label={`Go to slide ${i + 1}`} aria-current={!aux && i === mainIdx} className={`block w-28 overflow-hidden rounded-md ring-2 transition ${!aux && i === mainIdx ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}>
-                  <SlideView slide={s} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+                  <SlideView slide={s} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
                 </button>
               </li>
             ))}
@@ -616,7 +616,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
                   aria-label={`Show ${label(deck, s)}`}
                   className={`relative block w-28 overflow-hidden rounded-md ring-2 ${aux?.id === s.id ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}
                 >
-                  <SlideView slide={s} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+                  <SlideView slide={s} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
                   <Quote className="absolute right-1 top-1 size-3 text-white/80" aria-hidden />
                 </button>
               </li>

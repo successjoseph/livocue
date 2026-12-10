@@ -19,9 +19,10 @@ Prepare a presentation from the speaker's own documents before the event. During
 ```
 PREPARE
   Imported documents
-    -> Text extraction
-    -> Sections + embeddings -> Vector store
+    -> Text extraction, page by page
+    -> Sections with file and page (no embeddings, see 0017)
     -> AI slide preparation -> Slide payloads
+    -> AI speech for the teleprompter, when the documents are notes
     -> Template engine -> Main and auxiliary slides
     -> Local copy + cloud copy
 
@@ -29,8 +30,10 @@ REVIEW
   Slides -> User edits -> Saved locally and in the cloud
 
 PRESENT
+  Before you present: mic check, speech engine and language pack, consent (0019)
   Microphone -> Speech-to-text -> Transcript
-    -> Matching (vector store + scripture parser)
+    -> Spoken commands (whole segment only)
+    -> Matching (script follower + word matcher + scripture parser)
     -> AI disambiguation (only when needed)
     -> Presentation window -> Screen or sharing platform
 ```
@@ -40,13 +43,13 @@ PRESENT
 | Component | Responsibility |
 |---|---|
 | Application shell | Dashboard, review editor, presenter view, presentation window, microphone and file access |
-| Document processing | Text and page references from PDF, Word and plain text |
-| Vector store | On-device index of document sections and slides |
+| Document processing | Text and page references from PDF, Word and plain text, divided into sections with stable ids |
+| Section index and script model | Sections for provenance; the speaker's script with sentence and word positions for the follower ([0017](adr/0017-word-matcher-instead-of-embeddings.md)) |
 | Scripture Reference Library | On-device scripture by book, chapter and verse, plus the reference parser |
 | AI preparation | Turns processed documents into slide payloads |
 | Template engine | Renders payloads using template metadata and enforces its rules |
 | Live matcher | Chooses the slide for the current speech |
-| Local store | Offline copy of every presentation |
+| Local store | Offline copy of every presentation. Desktop version only, in a future release ([0018](adr/0018-desktop-app-in-a-future-version.md)) |
 | Cloud service | Accounts, cloud copies, plan limits, server-side AI and speech calls |
 
 ## Live matching rules
@@ -57,7 +60,7 @@ PRESENT
 | Speech close to one slide | Show that slide. Slides after the current one count for more. |
 | Speech close to several slides | Ask the AI to pick one. |
 | Scripture mentioned without chapter and verse | Ask the AI to identify it. Show it only above the confidence threshold. |
-| Spoken command | Carry it out, such as going back to a previous point. |
+| Spoken command | Carry it out, such as "go back" or "show that verse again", only when the whole phrase is the command. A sentence containing the words is ordinary speech. |
 | Closing remarks | Show the closing slide. |
 | Off script | Keep the current slide, or show the title slide, as the user chose. Remember the last matched main slide and resume from it. |
 | Auxiliary slide stops matching | Return to the previous main slide after 10 seconds. |
@@ -70,11 +73,11 @@ AI calls during a presentation are rate limited per session.
 
 | Failure | Result |
 |---|---|
-| Internet lost | Matching against the vector store and scripture lookup continue. AI-assisted steps pause. |
-| Speech service unavailable | Presenter continues by hand. |
-| AI service unavailable | Close matches go to the best vector match or stay put. |
+| Internet lost | Matching and scripture lookup continue on the device. Speech continues on the device if a language pack is installed, otherwise the presenter goes by hand. AI-assisted steps pause. |
+| Speech service unavailable | The cloud engine takes over; if it fails too, the presenter continues by hand. |
+| AI service unavailable | Close matches stay put. Review rebuilds slides without AI. |
 | Local copy damaged | Restore from the cloud copy. |
-| Presentation window closed | Reopen from the presenter view. |
+| Presentation window closed | Reopen from the presenter view on the chosen display. |
 
 ## Current build
 
@@ -82,15 +85,21 @@ AI calls during a presentation are rate limited per session.
 |---|---|
 | Interface: sign-in, library, new presentation, review editor, presenter view, presentation window, session summary, settings | Built as a web app from the Figma design ([0011](adr/0011-web-frontend-stack.md)) |
 | Accounts and cloud copies | Built on Firebase ([0012](adr/0012-accounts-and-cloud-data-on-firebase.md)) |
-| Document reading | Built. PDF, Word and text files are read in the browser, nothing uploaded for this step |
-| Slide preparation | Built. Groq `openai/gpt-oss-120b` through `/api/ai`, signed-in accounts only. The demo account uses the simple local builder ([0014](adr/0014-ai-preparation-on-the-server-with-groq.md)) |
+| Document reading | Built. PDF, Word and text files are read in the browser, nothing uploaded for this step. PDFs keep page numbers; every slide names its file and page and links to its section (`/p/:id/sections`) |
+| Slide preparation | Built. Groq `openai/gpt-oss-120b` through `/api/ai`, signed-in accounts only. The demo account uses the simple local builder ([0014](adr/0014-ai-preparation-on-the-server-with-groq.md)). Rate limited per account |
+| Teleprompter speech | Built. When the documents are notes rather than a speech, the AI writes what to say, one section per slide, using only facts from the notes. Review can write or rewrite it |
+| Review editing | Built. Edit, regenerate, add, delete and reorder slides; title and closing slides stay in place |
 | Scripture parser | Built and tested ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) |
 | Scripture library | Built. King James Version (public domain) in `public/bible/kjv.json`, loaded in the browser and kept in the offline cache plan |
-| Live matcher | Built, on the device. A follower tracks the speaker along their notes and changes slides ahead of them ([0016](adr/0016-follow-the-speaker-along-the-script.md)); word scoring ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) handles scripture, quotes and decks without a script. Embeddings and a vector store are not built |
-| Speech-to-text | Built: on-device Chrome recognition, a cloud Whisper engine on a Hugging Face Space, and Auto with fallback ([0013](adr/0013-speech-engines-and-offline-fallback.md)). Tested with a microphone in the lab only |
+| Live matcher | Built, on the device. A follower tracks the speaker along their notes and changes slides ahead of them ([0016](adr/0016-follow-the-speaker-along-the-script.md)); word scoring ([0015](adr/0015-on-device-matcher-and-scripture-parser.md)) handles scripture, quotes and decks without a script. Embeddings were tried and dropped as slower on our devices ([0017](adr/0017-word-matcher-instead-of-embeddings.md)) |
+| Spoken commands | Built. Next, back, slide number, title, closing, show that verse or quote again, blank and show. On by default; can be turned off in Settings |
+| Speech-to-text | Built: on-device Chrome recognition, a cloud Whisper engine on a Hugging Face Space, and Auto with fallback ([0013](adr/0013-speech-engines-and-offline-fallback.md)). Every talk starts with a mic check and speech setup that installs a missing Chrome language pack or falls back ([0019](adr/0019-speech-setup-before-every-talk.md)). Tested with a microphone in the lab only |
 | Summaries and action items | Written by the AI from the real transcript, with a plain fallback |
-| Chrome tab with Document Picture-in-Picture, Safari pop-up | Not built |
-| Desktop shell and local store | Not built |
+| Presenter controls in Document Picture-in-Picture (Chrome), teleprompter script | Built |
+| Presentation window on a chosen display | Built. Display menu through the Window Management API, one-click full screen on that display. Other browsers open on the current screen |
+| Quality checks (QA-01, QA-02) | Built into Settings: the 16 acceptance criteria and the failure matrix, with a report carrying the build hash |
+| CI, pre-commit hook, secrets check, central config | Built (`.github/workflows/ci.yml`, `.githooks/pre-commit`, `src/lib/config.ts`) |
+| Desktop shell and local store | Future version ([0018](adr/0018-desktop-app-in-a-future-version.md)) |
 
 ## Research input
 
@@ -106,8 +115,6 @@ The research report in the project files supports these choices for the live mat
 
 | Question | Owner | Needed by |
 |---|---|---|
-| Embedding model and vector store, and whether word scoring is enough | Engineering | Phase 1 |
-| Desktop shell, or Chrome tab with Document Picture-in-Picture and a Safari fallback | Engineering | Phase 2 |
-| Rate limits for `/api/transcribe` | Engineering | Before public launch |
+| Safari: offline speech and a presenter-controls fallback | Engineering | Future version |
 | Number of templates in the first release | Design | Phase 1 |
-| Whether free-plan limits are enforced locally, in the cloud, or both | Engineering | Phase 2 |
+| Whether free-plan file limits are also enforced in the cloud (AI calls already are) | Engineering | Before paid plans |

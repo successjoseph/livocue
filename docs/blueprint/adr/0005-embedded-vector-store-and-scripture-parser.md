@@ -1,6 +1,6 @@
 # 0005. Embedded vector store and scripture parser for live matching
 
-Status: Accepted
+Status: Superseded by [0017](0017-word-matcher-instead-of-embeddings.md) for the embedding model and vector store. The scripture parser and on-device library stand ([0015](0015-on-device-matcher-and-scripture-parser.md)).
 
 ## Context
 Live matching has to be fast and cheap. Sending every sentence to a large AI model is slow and costly.

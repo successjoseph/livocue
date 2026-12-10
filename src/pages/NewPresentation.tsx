@@ -5,7 +5,8 @@ import { StageBar } from "../components/Shell";
 import { SlideView } from "../components/SlideView";
 import { Button, Field, Input, Segmented } from "../components/ui";
 import { q4Slides } from "../lib/mockData";
-import { AiError, aiAvailable } from "../lib/ai";
+import { AiError, aiAvailable, aiSpeech } from "../lib/ai";
+import { applySpeech, judgeSpeech, speechRequest } from "../lib/speechWriter";
 import { prepareDeck, prepareDeckAI } from "../lib/prepare";
 import { ReadError, readDocument } from "../lib/readDocument";
 import { useStore } from "../lib/store";
@@ -35,6 +36,7 @@ export function NewPresentation() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [step, setStep] = useState<"files" | "look" | "preparing">("files");
+  const [writing, setWriting] = useState(false);
   const [tab, setTab] = useState<"upload" | "paste">(params.get("tab") === "paste" ? "paste" : "upload");
   const [items, setItems] = useState<Item[]>([]);
   const [pasted, setPasted] = useState("");
@@ -128,8 +130,20 @@ export function NewPresentation() {
     const base = { title: title.trim(), presenter: presenter.trim(), files, text: plain, template: templateId, theme, visuals, accent };
     const timer = setInterval(() => setProgress((p) => Math.min(90, p + 3)), 500);
     try {
-      const deck = useAi && aiAvailable() && !user?.demo ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
+      const ai = useAi && aiAvailable() && !user?.demo;
+      let deck = ai ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
       deck.script = plain;
+      deck.scriptSource = "notes";
+      // Notes, not a speech: have the AI write what to say, so the teleprompter has a script (AIL-05).
+      if (ai && !judgeSpeech(plain).speech) {
+        setWriting(true);
+        try {
+          const { sections } = await aiSpeech(speechRequest(deck));
+          deck = applySpeech(deck, sections);
+        } catch {
+          // The slides are ready; the teleprompter falls back to the notes. The speech can be written later from Review.
+        }
+      }
       savePresentation(deck);
       navigate(`/p/${deck.id}`, { replace: true });
     } catch (e) {
@@ -160,7 +174,7 @@ export function NewPresentation() {
             <div className="w-full max-w-sm text-center" role="status">
               <Loader2 className="mx-auto size-6 animate-spin text-accent" aria-hidden />
               <h1 className="mt-4 text-lg font-semibold">Preparing your slides</h1>
-              <p className="mt-1 text-sm text-muted">{simple ? "Building a simple deck from your notes. Sign in with an account to have the AI write the slides." : "Reading your notes and writing the slides. This takes about half a minute."}</p>
+              <p className="mt-1 text-sm text-muted">{simple ? "Building a simple deck from your notes. Sign in with an account to have the AI write the slides." : writing ? "Your documents are notes rather than a speech, so the AI is writing what to say for the teleprompter." : "Reading your notes and writing the slides. This takes about half a minute."}</p>
               <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progress}%` }} /></div>
             </div>
           )}

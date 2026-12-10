@@ -307,15 +307,55 @@ async function summarize(body: Json): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// speech: writes a spoken script for the teleprompter when the documents are notes, not a speech
+
+const SPEECH_SYSTEM = `You write the words a speaker will say aloud, for a teleprompter. You get the deck's slides in order, with each slide's points and the source notes it came from. Answer with one JSON object only:
+{"sections": [{"slideId": "<id of a main slide, in the order given>", "speech": "what the speaker says while this slide is on screen"}]}
+
+Rules:
+- One section for every main slide, in the order given, using the given ids.
+- Write natural spoken sentences in the first person, as the presenter would say them to the room. No headings, bullet points, stage directions or markdown.
+- Title slide: a short welcome that names the talk and the presenter. Closing slide: a short close and thanks.
+- Each content slide: 3 to 6 sentences that explain its points. Use only facts, names and numbers from the slides and notes. Do not invent statistics, stories, quotations or scripture.
+- When a quotation or Bible reference belongs to a slide, say it there: introduce it, then read the quotation word for word, or name the reference, for example "John 3:16".
+- Keep the speaker's own wording where the notes have it.`;
+
+async function speech(body: Json): Promise<Response> {
+  const slides = Array.isArray(body.slides)
+    ? (body.slides as Json[]).slice(0, 60).map((s) => ({
+        id: str(s.id, 40),
+        layout: str(s.layout, 20),
+        heading: str(s.heading, 300),
+        text: str(s.text, 400),
+        items: strList(s.items, 6, 160),
+        notes: str(s.notes, 1500),
+        quotes: strList(s.quotes, 4, 400),
+        references: strList(s.references, 4, 60),
+      }))
+    : [];
+  if (slides.filter((s) => s.id).length < 2) return reply({ error: "no-slides" }, 400);
+  const user = JSON.stringify({ title: str(body.title, 160), presenter: str(body.presenter, 80), slides });
+  const result = await askJson(SPEECH_SYSTEM, user, 9000);
+  const ids = new Set(slides.map((s) => s.id));
+  const sections = Array.isArray(result.sections)
+    ? (result.sections as Json[])
+        .map((s) => ({ slideId: str(s.slideId, 40), speech: str(s.speech, 3000) }))
+        .filter((s) => ids.has(s.slideId) && s.speech.split(" ").length >= 4)
+    : [];
+  if (sections.length < 2) return reply({ error: "bad-output" }, 502);
+  return reply({ sections });
+}
+
+// ---------------------------------------------------------------------------------------------
 
 /** Exposed for tests only. */
-export const _internal = { prepare, match, summarize, repairQuotes, take, LIMITS };
+export const _internal = { prepare, match, summarize, speech, repairQuotes, take, LIMITS };
 
 export async function POST(request: Request): Promise<Response> {
   const uid = await signedIn(request);
   if (!uid) return reply({ error: "unauthorized" }, 401);
   const action = new URL(request.url).searchParams.get("action");
-  if (action === "prepare" || action === "match" || action === "summarize") {
+  if (action === "prepare" || action === "match" || action === "summarize" || action === "speech") {
     const verdict = take(`${action}:${uid}`, LIMITS[action]);
     if (!verdict.ok) return tooMany(verdict);
   }
@@ -331,6 +371,7 @@ export async function POST(request: Request): Promise<Response> {
     if (action === "prepare") return await prepare(body);
     if (action === "match") return await match(body);
     if (action === "summarize") return await summarize(body);
+    if (action === "speech") return await speech(body);
     return reply({ error: "unknown-action" }, 400);
   } catch (e) {
     if (e instanceof UpstreamError) return reply({ error: e.status === 500 ? "not-configured" : e.status === 429 ? "rate-limited" : "upstream", detail: e.message }, e.status);

@@ -523,7 +523,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-surface p-4">
-          <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
+          <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script{deck.scriptSource === "ai" && <span className="ml-2 normal-case tracking-normal text-faint">· written by AI</span>}</p>
           <Reader model={model} state={follow} slideCount={mains.length} large />
         </div>
       </div>
@@ -613,7 +613,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           </div>
           <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface p-4">
             <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
-              <span>Your script</span>
+              <span>Your script{deck.scriptSource === "ai" && <span className="ml-2 normal-case tracking-normal text-faint">· written by AI</span>}</span>
               <span className="flex rounded-full border border-line p-0.5 normal-case tracking-normal" role="radiogroup" aria-label="Transcript source">
                 {(["live", "sample"] as const).map((v) => (
                   <button key={v} role="radio" aria-checked={source === v} onClick={() => setSource(v)} className={`rounded-full px-2 py-0.5 text-[11px] ${source === v ? "bg-surface-2 text-ink" : "text-faint hover:text-ink"}`}>

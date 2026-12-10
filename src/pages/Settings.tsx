@@ -31,7 +31,7 @@ export function Settings() {
   return (
     <>
       <PageTitle>Settings</PageTitle>
-      <div className="mt-6 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="space-y-5 rounded-2xl border border-line bg-surface p-6" aria-labelledby="presenting">
           <h2 id="presenting" className="text-sm font-medium">Presenting</h2>
 

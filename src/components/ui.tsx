@@ -94,8 +94,8 @@ export function Segmented<T extends string | number>({
 
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <h1 className="text-[28px] font-semibold tracking-tight">{children}</h1>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <h1 className="text-[24px] font-semibold tracking-tight sm:text-[28px]">{children}</h1>
       {action}
     </div>
   );

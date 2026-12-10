@@ -136,21 +136,21 @@ export function Review() {
         {aiAvailable() && !user?.demo && (needsSpeech || deck.scriptSource === "ai") && (
           <Button variant="secondary" disabled={writing} onClick={() => void writeSpeech()} title="Write what to say for the teleprompter from the slides and notes">
             {writing ? <RefreshCw className="size-4 animate-spin" aria-hidden /> : <FileText className="size-4" aria-hidden />}
-            {deck.scriptSource === "ai" ? "Rewrite speech" : "Write speech with AI"}
+            <span className="hidden sm:inline">{deck.scriptSource === "ai" ? "Rewrite speech" : "Write speech with AI"}</span>
           </Button>
         )}
-        <Button variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-preview", screenSizedPopup())}>Preview</Button>
+        <span className="hidden md:contents"><Button variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-preview", screenSizedPopup())}>Preview</Button></span>
         <Button variant="primary" onClick={present}>Present</Button>
       </StageBar>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[260px_1fr_280px]">
-        <aside className="flex min-h-0 flex-col border-r border-line bg-sidebar">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[260px_1fr_280px] lg:overflow-hidden">
+        <aside className="order-2 flex shrink-0 flex-col border-y border-line bg-sidebar lg:order-none lg:min-h-0 lg:border-y-0 lg:border-r">
           <div className="p-3">
             <Segmented value={tab} onChange={setTab} label="Slide group" options={[{ value: "main", label: `Main · ${mainCount}` }, { value: "aux", label: `Auxiliary · ${auxCount}` }]} />
           </div>
-          <ol className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 pb-4">
+          <ol className="flex gap-2 overflow-x-auto px-3 pb-3 lg:block lg:min-h-0 lg:flex-1 lg:space-y-1.5 lg:overflow-y-auto lg:overflow-x-visible lg:pb-4">
             {list.map((s, i) => (
-              <li key={s.id}>
+              <li key={s.id} className="w-60 shrink-0 lg:w-auto">
                 <button
                   onClick={() => setSelected(s.id)}
                   aria-current={s.id === selected}
@@ -175,10 +175,10 @@ export function Review() {
           </div>
         </aside>
 
-        <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto p-8">
+        <section className="order-1 flex shrink-0 flex-col items-center justify-center p-4 sm:p-6 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:p-8">
           {slide ? (
             <div className="w-full max-w-[860px]">
-              <div className="mb-3 flex items-center justify-between text-xs text-muted">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                 <span>{slide.kind === "main" ? `Slide ${index} of ${mainCount}` : "Auxiliary"} · {KIND_LABEL[slide.layout]}</span>
                 {slide.source && (slide.sectionId
                   ? <Link to={`/p/${deck.id}/sections#${slide.sectionId}`} className="rounded-full border border-line px-3 py-1 hover:text-ink" title="See the section this slide came from">Source: {slide.source}</Link>
@@ -193,7 +193,7 @@ export function Review() {
           )}
         </section>
 
-        <aside className="min-h-0 overflow-y-auto border-l border-line bg-sidebar p-4" aria-label="Slide settings">
+        <aside className="order-3 shrink-0 bg-sidebar p-4 lg:order-none lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-line" aria-label="Slide settings">
           <h2 className="text-sm font-medium">Slide settings</h2>
           {slide && (
             <div className="mt-4 space-y-5">

@@ -637,7 +637,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           )}
         </div>
       )}
-      <header className="flex h-12 shrink-0 items-center gap-5 border-b border-line px-5 text-xs">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-3 py-2 text-xs sm:px-5 lg:h-12 lg:flex-nowrap lg:py-0">
         <span className="flex items-center gap-2" role="status">
           {listening && source === "live" ? <span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden /> : <span className="size-2 rounded-full bg-faint" aria-hidden />}
           {listening && source === "live" ? "Listening" : "Not listening"} · {mmss(sec)}
@@ -649,11 +649,11 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
         )}
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}>
           <span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}
-          <span className="flex h-3.5 items-end gap-0.5" aria-hidden>{bars.map((h, i) => <span key={i} className="w-0.5 rounded bg-ok" style={{ height: `${h * 100}%` }} />)}</span>
+          <span className="hidden h-3.5 items-end gap-0.5 sm:flex" aria-hidden>{bars.map((h, i) => <span key={i} className="w-0.5 rounded bg-ok" style={{ height: `${h * 100}%` }} />)}</span>
         </span>
-        <span className="text-muted">Speech: {engine}</span>
-        <span className="font-medium">{deck.title}</span>
-        <div className="ml-auto flex items-center gap-3">
+        <span className="hidden text-muted md:inline">Speech: {engine}</span>
+        <span className="hidden min-w-0 truncate font-medium lg:inline">{deck.title}</span>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3 lg:ml-auto lg:w-auto lg:flex-nowrap">
           <label className="flex cursor-pointer items-center gap-2 text-muted">
             <span>Auto-follow{pauseLeft > 0 ? ` paused ${pauseLeft}s` : ""}</span>
             <button role="switch" aria-checked={auto} aria-label="Auto-follow" onClick={() => setAuto((a) => !a)} className={`h-5 w-9 rounded-full p-0.5 transition-colors ${auto ? "bg-accent" : "bg-surface-2"}`}>
@@ -662,13 +662,13 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
           {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); if (!full) toggleFullscreen(); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
-          <WindowButton deckId={deck.id} />
-          <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
+          <span className="hidden md:contents"><WindowButton deckId={deck.id} /></span>
+          <Button size="sm" variant="danger" className="ml-auto lg:ml-0" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[1fr_320px] gap-6 p-5">
-        <section className="flex min-h-0 flex-col justify-center">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 sm:p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:overflow-hidden">
+        <section className="flex shrink-0 flex-col justify-center lg:min-h-0">
           <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
             <span>On screen now · {blank ? "Blank" : aux ? (aux.layout === "quote" ? "Quote" : "Scripture") : "Slide"}</span>
             {aux && <span className="normal-case tracking-normal text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</span>}
@@ -682,12 +682,12 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
           {problem && <p role="alert" className="mt-1 text-xs text-warn">{problem}</p>}
         </section>
 
-        <aside className="flex min-h-0 flex-col gap-4">
-          <div>
+        <aside className="flex flex-col gap-4 lg:min-h-0">
+          <div className="hidden sm:block">
             <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Up next · Slide {Math.min(mainIdx + 2, mains.length)}</p>
             {next ? <div className="overflow-hidden rounded-lg ring-1 ring-white/10"><SlideView slide={next} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div> : <p className="text-sm text-muted">This is the last slide.</p>}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface p-4">
+          <div className="flex h-[55vh] min-h-[260px] flex-col rounded-xl border border-line bg-surface p-4 lg:h-auto lg:min-h-0 lg:flex-1">
             <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-muted">
               <span>Your script{deck.scriptSource === "ai" && <span className="ml-2 normal-case tracking-normal text-faint">· written by AI</span>}</span>
               <span className="flex rounded-full border border-line p-0.5 normal-case tracking-normal" role="radiogroup" aria-label="Transcript source">
@@ -703,13 +703,13 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
         </aside>
       </div>
 
-      <footer className="shrink-0 border-t border-line bg-sidebar px-4 py-3">
+      <footer className="shrink-0 border-t border-line bg-sidebar px-2 py-2 sm:px-4 sm:py-3">
         <div className="flex items-center gap-3">
           <button onClick={() => manual(mainIdx - 1)} aria-label="Previous slide" className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-ink"><ChevronLeft className="size-4" /></button>
           <ol className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
             {mains.map((s, i) => (
               <li key={s.id} className="shrink-0">
-                <button onClick={() => manual(i)} aria-label={`Go to slide ${i + 1}`} aria-current={!aux && i === mainIdx} className={`block w-28 overflow-hidden rounded-md ring-2 transition ${!aux && i === mainIdx ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}>
+                <button onClick={() => manual(i)} aria-label={`Go to slide ${i + 1}`} aria-current={!aux && i === mainIdx} className={`block w-20 overflow-hidden rounded-md ring-2 transition sm:w-28 ${!aux && i === mainIdx ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}>
                   <SlideView slide={s} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
                 </button>
               </li>
@@ -720,7 +720,7 @@ function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; 
                 <button
                   onClick={() => { shown.current.add(s.id); setAux(s); setAuxLeft(holdSeconds(s)); }}
                   aria-label={`Show ${label(deck, s)}`}
-                  className={`relative block w-28 overflow-hidden rounded-md ring-2 ${aux?.id === s.id ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}
+                  className={`relative block w-20 overflow-hidden rounded-md ring-2 sm:w-28 ${aux?.id === s.id ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}
                 >
                   <SlideView slide={s} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
                   <Quote className="absolute right-1 top-1 size-3 text-white/80" aria-hidden />

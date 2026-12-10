@@ -131,7 +131,7 @@ function Group({ title, note, checks, results, statuses, marks, running, mark }:
                         placeholder={m.ok ? "What you tried (optional)" : "Steps to repeat the failure"}
                         value={m.note}
                         onChange={(e) => mark(c.id, { note: e.target.value })}
-                        className="h-7 min-w-[220px] flex-1 rounded-md border border-line bg-canvas px-2 text-xs"
+                        className="h-7 min-w-0 flex-1 basis-[220px] rounded-md border border-line bg-canvas px-2 text-xs"
                       />
                     )}
                   </div>

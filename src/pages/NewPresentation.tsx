@@ -185,8 +185,8 @@ export function NewPresentation() {
     return (
       <div className="flex h-full flex-col">
         <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
-        <div className="grid flex-1 grid-cols-1 gap-8 overflow-y-auto p-8 lg:grid-cols-[1fr_340px]">
-          <div className="max-w-[760px]">
+        <div className="grid flex-1 grid-cols-1 gap-8 overflow-y-auto p-4 sm:p-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 max-w-[760px]">
             <h1 className="text-[26px] font-semibold tracking-tight">Choose your look</h1>
 
             <Group label="Template">
@@ -211,7 +211,7 @@ export function NewPresentation() {
             </Group>
 
             <Group label="Visuals">
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {([["illustrations", "Illustrations"], ["photos", "Photos"], ["abstract", "Abstract"], ["none", "None"]] as [Visuals, string][]).map(([v, label]) => (
                   <Choice key={v} selected={visuals === v} onClick={() => setVisuals(v)} label={label}>
                     <SlideView slide={q4Slides[5]!} template={templateId} theme={theme} visuals={v} accent={accent} />
@@ -261,7 +261,7 @@ export function NewPresentation() {
   return (
     <div className="flex h-full flex-col">
       <StageBar step={1} back={{ to: "/presentations", label: "Presentations" }} />
-      <div className="flex-1 overflow-y-auto px-6 py-10">
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-10">
         <div className="mx-auto w-full max-w-[600px]">
           <h1 className="text-[26px] font-semibold tracking-tight">New presentation</h1>
 
@@ -313,7 +313,7 @@ export function NewPresentation() {
             </label>
           )}
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Presentation title" hint={!titleTouched && suggested ? `Suggested from ${suggested}` : undefined}>
               <Input value={title} onChange={(e) => { setTitle(e.target.value); setTitleTouched(true); }} placeholder="e.g. Q4 Business Review" />
             </Field>

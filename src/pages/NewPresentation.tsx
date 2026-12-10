@@ -9,11 +9,11 @@ import { AiError, aiAvailable, aiSpeech } from "../lib/ai";
 import { applySpeech, judgeSpeech, speechRequest } from "../lib/speechWriter";
 import { prepareDeck, prepareDeckAI } from "../lib/prepare";
 import { ReadError, readDocument } from "../lib/readDocument";
+import { ACCEPT, screenFiles } from "../lib/planLimits";
 import { useStore } from "../lib/store";
 import { DEFAULT_TEMPLATE, TEMPLATES, getTemplate } from "../lib/templates";
 import { PLAN, type Accent, type Theme, type Visuals } from "../lib/types";
 
-const ACCEPT = [".pdf", ".doc", ".docx", ".txt", ".md"];
 
 interface Item {
   id: string;
@@ -25,7 +25,6 @@ interface Item {
   text: string;
 }
 
-const ext = (name: string) => name.slice(name.lastIndexOf(".")).toLowerCase();
 const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
 /** Small files show in KB, so a 38 KB file does not read as 0.0 MB. */
 const sizeLabel = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${mb(n)} MB`);
@@ -69,16 +68,8 @@ export function NewPresentation() {
 
   function addFiles(list: FileList | File[]) {
     const incoming = Array.from(list);
-    const room = PLAN.maxFiles - items.length;
-    const problems: string[] = [];
-    const accepted: File[] = [];
-    for (const f of incoming) {
-      if (!ACCEPT.includes(ext(f.name))) problems.push(`${f.name} is not a supported file. Use PDF, Word or text.`);
-      else if (f.size > PLAN.maxFileMb * 1024 * 1024) problems.push(`${f.name} is ${mb(f.size)} MB. The ${PLAN.name} plan allows ${PLAN.maxFileMb} MB per file.`);
-      else if (accepted.length >= room) problems.push(`Only ${PLAN.maxFiles} files fit in one presentation.`);
-      else accepted.push(f);
-    }
-    setNotice([...new Set(problems)].join(" "));
+    const { accepted, problems } = screenFiles(incoming, items.length);
+    setNotice(problems.join(" "));
 
     for (const f of accepted) {
       const id = `${f.name}-${f.size}-${Math.random().toString(36).slice(2, 7)}`;

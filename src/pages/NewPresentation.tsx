@@ -8,7 +8,8 @@ import { q4Slides } from "../lib/mockData";
 import { AiError, aiAvailable, aiSpeech } from "../lib/ai";
 import { applySpeech, judgeSpeech, speechRequest } from "../lib/speechWriter";
 import { prepareDeck, prepareDeckAI } from "../lib/prepare";
-import { ReadError, readDocument } from "../lib/readDocument";
+import { ReadError, readDocumentPages } from "../lib/readDocument";
+import { attachSections, joinPages, sectionRef, splitSections, type DocPage } from "../lib/sections";
 import { ACCEPT, screenFiles } from "../lib/planLimits";
 import { useStore } from "../lib/store";
 import { DEFAULT_TEMPLATE, TEMPLATES, getTemplate } from "../lib/templates";
@@ -23,6 +24,8 @@ interface Item {
   progress: number;
   error?: string;
   text: string;
+  /** The text page by page, for sections with page numbers (DOC-01). */
+  pages: DocPage[];
 }
 
 const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
@@ -73,15 +76,15 @@ export function NewPresentation() {
 
     for (const f of accepted) {
       const id = `${f.name}-${f.size}-${Math.random().toString(36).slice(2, 7)}`;
-      setItems((cur) => [...cur, { id, name: f.name, size: f.size, status: "processing", progress: 8, text: "" }]);
-      const read = readDocument(f);
+      setItems((cur) => [...cur, { id, name: f.name, size: f.size, status: "processing", progress: 8, text: "", pages: [] }]);
+      const read = readDocumentPages(f);
       let p = 8;
       const timer = setInterval(() => {
         p = Math.min(92, p + 6);
         setItems((cur) => cur.map((i) => (i.id === id && i.status === "processing" ? { ...i, progress: p } : i)));
       }, 220);
       Promise.all([read, new Promise((r) => setTimeout(r, 500))])
-        .then(([text]) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "ready", progress: 100, text } : i))))
+        .then(([pages]) => setItems((cur) => cur.map((i) => (i.id === id ? { ...i, status: "ready", progress: 100, text: joinPages(pages), pages } : i))))
         .catch((e) =>
           setItems((cur) =>
             cur.map((i) => (i.id === id ? { ...i, status: "error", error: e instanceof ReadError ? e.message : "Couldn't read text from this file. Try a text-based PDF or Word file." } : i)),
@@ -125,6 +128,10 @@ export function NewPresentation() {
       let deck = ai ? await prepareDeckAI({ ...base, text: labelled }) : prepareDeck(base);
       deck.script = plain;
       deck.scriptSource = "notes";
+      // DOC-01, DOC-02: divide the documents into sections with file and page, and point each slide at its own.
+      const sections = tab === "paste" ? splitSections("Pasted text", [{ text: pasted }]) : readyItems.flatMap((i) => splitSections(i.name, i.pages));
+      deck.slides = attachSections(deck.slides, sections);
+      deck.sections = sections.map(sectionRef);
       // Notes, not a speech: have the AI write what to say, so the teleprompter has a script (AIL-05).
       if (ai && !judgeSpeech(plain).speech) {
         setWriting(true);

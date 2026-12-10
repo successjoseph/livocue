@@ -17,6 +17,7 @@ export function AudienceWindow() {
   const deck = presentations.find((p) => p.id === id);
   const [state, setState] = useState<DisplayState | null>(null);
   const full = useIsFullscreen();
+  const [askFull, setAskFull] = useState(() => new URLSearchParams(window.location.search).get("fs") === "1");
   // The button hides when the mouse is still, so it does not show in a shared window.
   const [awake, setAwake] = useState(true);
   useEffect(() => {
@@ -60,7 +61,17 @@ export function AudienceWindow() {
 
   return (
     <div className="group relative grid h-full w-full place-items-center bg-black" title="Press F or double-click for full screen" onDoubleClick={() => toggleFullscreen()}>
-      {!full && awake && (
+      {!full && askFull && (
+        // Opened on a chosen display: one click puts it full screen there (browsers need a click for this).
+        <button onClick={() => { setAskFull(false); toggleFullscreen(); }} className="absolute inset-0 z-20 grid place-items-center bg-black/70 text-white">
+          <span className="flex flex-col items-center gap-3">
+            <Maximize2 className="size-10" aria-hidden />
+            <span className="text-xl font-semibold">Click to present full screen on this display</span>
+            <span className="text-sm text-white/70">Or press F. Press Esc to leave full screen.</span>
+          </span>
+        </button>
+      )}
+      {!full && awake && !askFull && (
         <button onClick={() => toggleFullscreen()} className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm text-white shadow-lg backdrop-blur transition hover:bg-white/25">
           <Maximize2 className="size-4" aria-hidden />Full screen
         </button>

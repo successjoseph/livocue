@@ -180,7 +180,9 @@ export function Review() {
             <div className="w-full max-w-[860px]">
               <div className="mb-3 flex items-center justify-between text-xs text-muted">
                 <span>{slide.kind === "main" ? `Slide ${index} of ${mainCount}` : "Auxiliary"} · {KIND_LABEL[slide.layout]}</span>
-                {slide.source && <span className="rounded-full border border-line px-3 py-1">Source: {slide.source}</span>}
+                {slide.source && (slide.sectionId
+                  ? <Link to={`/p/${deck.id}/sections#${slide.sectionId}`} className="rounded-full border border-line px-3 py-1 hover:text-ink" title="See the section this slide came from">Source: {slide.source}</Link>
+                  : <span className="rounded-full border border-line px-3 py-1">Source: {slide.source}</span>)}
               </div>
               <div className="overflow-hidden rounded-xl ring-1 ring-white/10">
                 <SlideView slide={slide} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} showSource />

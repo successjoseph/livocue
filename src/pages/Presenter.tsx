@@ -5,7 +5,8 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Reader } from "../components/Reader";
 import { SlideView } from "../components/SlideView";
 import { Button } from "../components/ui";
-import { aiAvailable, aiMatch, aiSummarize } from "../lib/ai";
+import { aiAvailable, AiError, aiMatch, aiSummarize } from "../lib/ai";
+import { CONFIG } from "../lib/config";
 import { openDisplayChannel } from "../lib/channel";
 import { Follower, type FollowState } from "../lib/follow";
 import { mmss } from "../lib/format";
@@ -154,6 +155,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const live = useRef({ sec, mainIdx, auto, pauseLeft, aux: false });
   live.current = { sec, mainIdx, auto, pauseLeft, aux: aux !== null };
   const lastAi = useRef(0);
+  const aiCalls = useRef(0);
   const lastAux = useRef({ id: "", at: 0 });
 
   const publish = useCallback(() => {
@@ -320,10 +322,17 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
     void fillVerse(slide).then(() => showAux(slide, `Verse named aloud`));
   }
 
-  /** The matcher could not decide between slides. Ask the AI, at most once every 15 seconds. */
+  /**
+   * The matcher could not decide between slides. Ask the AI, within the session's budget (AIL-04):
+   * a minimum gap between calls and a cap per session. Past the cap, or when the AI is slow, busy or
+   * rate limited, the on-device matcher keeps deciding alone and the talk carries on.
+   */
   async function askAi(candidates: string[]) {
-    if (demo || !aiAvailable() || Date.now() - lastAi.current < 15_000) return;
+    const budget = CONFIG.liveAi;
+    if (demo || !aiAvailable() || Date.now() - lastAi.current < budget.minGapMs) return;
+    if (aiCalls.current >= budget.callsPerSession) return;
     lastAi.current = Date.now();
+    aiCalls.current += 1;
     const options = candidates.map((id) => matcher.describe(id)).filter((c): c is NonNullable<typeof c> => c !== null);
     const here = mains[live.current.mainIdx];
     if (!here || options.length < 2) return;
@@ -331,9 +340,10 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       const r = await aiMatch({ recent: matcher.recent(), currentId: here.id, candidates: options });
       const { auto: follow, pauseLeft: paused } = live.current;
       const index = r.slideId ? mains.findIndex((s) => s.id === r.slideId) : -1;
-      if (index >= 0 && r.confidence >= 0.7 && follow && paused === 0) showMain(index, "AI chose this slide");
-    } catch {
-      /* The matcher stays where it is. */
+      if (index >= 0 && r.confidence >= budget.minConfidence && follow && paused === 0) showMain(index, "AI chose this slide");
+    } catch (e) {
+      // The matcher stays where it is. A rate limit ends AI help for this session.
+      if (e instanceof AiError && e.code === "rate-limited") aiCalls.current = budget.callsPerSession;
     }
   }
 
@@ -348,7 +358,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       return;
     }
     setEngine("Starting");
-    const speech = createSpeech(SPEECH_MODE, { lang: "en-NG", onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
+    const speech = createSpeech(SPEECH_MODE, { lang: CONFIG.speech.lang, onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
     void speech.start();
     return () => speech.stop();
   }, [source, vocabKey]);

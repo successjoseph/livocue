@@ -1,3 +1,4 @@
+import { CONFIG } from "./config.ts";
 export type Layout = "title" | "statement" | "list" | "section" | "image" | "quote" | "scripture" | "closing";
 /** Colour pair id within the presentation template (for example "chalk" in the LivoCue template). */
 export type Theme = string;
@@ -91,7 +92,7 @@ export interface Settings {
   transitions?: boolean;
 }
 
-export const PLAN = { name: "Free", maxFiles: 5, maxFileMb: 5 } as const;
+export const PLAN = CONFIG.plan;
 
 export const BIBLE_TRANSLATIONS = [
   "King James Version (KJV)",

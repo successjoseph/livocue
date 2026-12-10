@@ -1,3 +1,4 @@
+import { CONFIG } from "./config.ts";
 import { editDistance } from "./matcher.ts";
 import { ownerOfSentence, type ScriptModel } from "./script.ts";
 
@@ -18,11 +19,11 @@ export interface FollowState {
   slide: number;
 }
 
-const WINDOW = 10; // spoken words compared at a time
-const LEAD = 5; // script words ahead of the speaker used to choose the slide
-const BACK = 40; // how far back from the position the nearby search looks
-const FORWARD = 120; // how far forward
-const OFF_AFTER_MS = 6000; // without a match this long, the speaker is off script
+const WINDOW = CONFIG.follower.window; // spoken words compared at a time
+const LEAD = CONFIG.follower.lead; // script words ahead of the speaker used to choose the slide
+const BACK = CONFIG.follower.back; // how far back from the position the nearby search looks
+const FORWARD = CONFIG.follower.forward; // how far forward
+const OFF_AFTER_MS = CONFIG.follower.offAfterMs; // without a match this long, the speaker is off script
 
 export class Follower {
   private model: ScriptModel;

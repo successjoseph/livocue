@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button, Field, Input, PageTitle, Segmented } from "../components/ui";
 import { useStore } from "../lib/store";
 import { BIBLE_TRANSLATIONS, PLAN, type Settings as SettingsType } from "../lib/types";
+import { QualityChecks } from "../components/QualityChecks";
 import { SpeechCheck } from "../components/SpeechCheck";
 
 export function Settings() {
@@ -83,6 +84,9 @@ export function Settings() {
             <Button variant="primary" onClick={save}>Save changes</Button>
           </div>
         </div>
+      </div>
+      <div className="mt-5">
+        <QualityChecks />
       </div>
     </>
   );

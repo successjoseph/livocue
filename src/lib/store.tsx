@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { addSessionCloud, hasPendingWrite, savePresentationCloud, saveSettingsCloud, subscribeCloud } from "./cloud";
+import { addSessionCloud, deletePresentationCloud, deleteSessionCloud, hasPendingWrite, savePresentationCloud, saveSettingsCloud, subscribeCloud } from "./cloud";
 import { defaultSettings, seedPresentations, seedSessions } from "./mockData";
 import type { Presentation, SessionRecord, Settings, User } from "./types";
 
@@ -17,6 +17,9 @@ interface Store extends State {
   addSession: (s: SessionRecord) => void;
   saveSettings: (s: Settings) => void;
   updateUser: (u: User) => void;
+  /** Removes a presentation from this device and the account. With `withSessions`, its session records go too. */
+  deletePresentation: (id: string, withSessions: boolean) => void;
+  deleteSession: (id: string) => void;
 }
 
 const KEY = "livocue:v1";
@@ -89,9 +92,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (uidRef.current) savePresentationCloud(uidRef.current, next);
   }, []);
 
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const deletePresentation = useCallback((id: string, withSessions: boolean) => {
+    const gone = withSessions ? stateRef.current.sessions.filter((x) => x.presentationId === id).map((x) => x.id) : [];
+    if (uidRef.current) {
+      deletePresentationCloud(uidRef.current, id);
+      for (const sid of gone) deleteSessionCloud(uidRef.current, sid);
+    }
+    setState((s) => ({ ...s, presentations: s.presentations.filter((x) => x.id !== id), sessions: s.sessions.filter((x) => !gone.includes(x.id)) }));
+  }, []);
+  const deleteSession = useCallback((id: string) => {
+    setState((s) => ({ ...s, sessions: s.sessions.filter((x) => x.id !== id) }));
+    if (uidRef.current) deleteSessionCloud(uidRef.current, id);
+  }, []);
+
   const value = useMemo<Store>(
-    () => ({ ...state, signIn, signOut, savePresentation, addSession, saveSettings, updateUser }),
-    [state, signIn, signOut, savePresentation, addSession, saveSettings, updateUser],
+    () => ({ ...state, signIn, signOut, savePresentation, addSession, saveSettings, updateUser, deletePresentation, deleteSession }),
+    [state, signIn, signOut, savePresentation, addSession, saveSettings, updateUser, deletePresentation, deleteSession],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

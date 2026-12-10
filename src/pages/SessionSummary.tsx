@@ -1,13 +1,16 @@
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ConfirmDelete } from "../components/ConfirmDelete";
 import { Button } from "../components/ui";
 import { dayMonth } from "../lib/format";
 import { useStore } from "../lib/store";
 
 export function SessionSummary() {
   const { id } = useParams();
-  const { sessions, presentations } = useStore();
+  const { sessions, presentations, deleteSession } = useStore();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
   const s = sessions.find((x) => x.id === id);
   const [done, setDone] = useState<Record<number, boolean>>({});
   if (!s) return <Navigate to="/sessions" replace />;
@@ -70,7 +73,22 @@ export function SessionSummary() {
               </li>
             ))}
           </ol>
-          {deck && <Link to={`/p/${deck.id}`} className="mt-4 self-end"><Button size="sm">Open presentation</Button></Link>}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>Delete session</Button>
+            {deck && <Link to={`/p/${deck.id}`}><Button size="sm">Open presentation</Button></Link>}
+          </div>
+          {asking && (
+            <ConfirmDelete
+              title="Delete this session record?"
+              onCancel={() => setAsking(false)}
+              onConfirm={() => {
+                deleteSession(s.id);
+                navigate("/sessions", { replace: true });
+              }}
+            >
+              This removes the summary, action items and transcript from this device and from your account. The presentation itself is kept. It cannot be undone.
+            </ConfirmDelete>
+          )}
         </aside>
       </div>
     </>

@@ -1,0 +1,8 @@
+#!/bin/sh
+# LivoCue pre-commit hook (SETUP-05). Turned on by `npm install` (the "prepare" script sets
+# core.hooksPath to .githooks). Skip once with `git commit --no-verify` only if you must.
+set -e
+echo "pre-commit: secrets check"
+node scripts/check-secrets.mjs
+echo "pre-commit: tests"
+npm test --silent

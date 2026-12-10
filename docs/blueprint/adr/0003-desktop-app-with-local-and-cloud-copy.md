@@ -1,6 +1,6 @@
 # 0003. Desktop application with local and cloud copy
 
-Status: Accepted
+Status: Superseded by [0018](0018-desktop-app-in-a-future-version.md) for the first release. The desktop application is planned for a future version.
 
 ## Context
 The first requirements document proposed a web application. LivoCue needs a presentation window on a chosen display, a long microphone session and a presentation that survives a lost connection.

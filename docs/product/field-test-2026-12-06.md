@@ -8,7 +8,9 @@ Source: a read-through of `quick-test-notes` in the Presenter with the script fo
 - Scriptures John 3:16, Psalm 23 and Romans 8:28 showed. Habakkuk 2:2 did not (heard as "Habakkuk and ..."). The quote "Alone we can do so little; together we can do so much" did not show (heard as "elune we can do so little").
 - The controls in Picture-in-Picture are too small, and the script panel shows one line, so it does not read as a teleprompter.
 
-## Decisions (not built yet)
+## Decisions
+
+All six are built. Decisions 1 to 5 landed in the presenter and follower work; decision 6 is AIL-03 (spoken commands). Decision 6 was built in a stricter form than written below: a command must be said on its own ("go back", "show that verse again"). A phrase inside a sentence, such as "as we saw on the previous slide", does nothing, because the AIL-03 card requires that ordinary speech never navigates. Re-test all six with a real talk.
 
 1. **Start anywhere.** The follower must not wait for the first sentence. The first confident reading anywhere in the script places the speaker, and the slide follows.
 2. **Quotes and scripture shown by script position.** When the follower reaches the sentence that introduces a quote or reference, show that slide, whether or not the quote words were heard correctly.

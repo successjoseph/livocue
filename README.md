@@ -10,9 +10,9 @@ Built for pastors and church media teams, lecturers, teachers, students defendin
 
 | Stage | What you do | What LivoCue does |
 |---|---|---|
-| **Prepare** | Import documents and pick a template | Builds the deck, with a title slide, a closing slide and slides for scripture and quotations |
-| **Review** | Check the deck and edit anything | Keeps every slide editable |
-| **Present** | Click Present and speak | Opens a presentation window and follows your speech |
+| **Prepare** | Import documents and pick a template | Builds the deck, with a title slide, a closing slide and slides for scripture and quotations. If your documents are notes rather than a speech, writes what to say for the teleprompter |
+| **Review** | Check the deck and edit anything | Keeps every slide editable: edit, regenerate, add, delete, reorder. Each slide links to the page it came from |
+| **Present** | Check your microphone, click Start presenting and speak | Opens the presentation window on the screen you choose and follows your speech. Say "next slide" or "show that verse again" to steer it |
 
 The presentation window works with any screen or any meeting platform that lets you share a window.
 
@@ -41,16 +41,33 @@ The name LivoCue was suggested by Melvina.
 
 ## Status
 
-Roughly 70% built across an 8-day build (1–8 December 2026). Working in the live prototype
-(https://livocue.vercel.app/login): registration and sign-in including Google, document import and
-reading, the Scripture Reference Library and parser, AI slide preparation, the presentation window,
-and live following of the speaker. Around 30% remains, mostly error handling, editing and
-regeneration, packaging and tests.
+The MVP scope is built as a web app (https://livocue.vercel.app/login):
+- registration and sign-in including Google;
+- document import with page references;
+- the Scripture Reference Library and parser;
+- AI slide preparation and AI teleprompter speech;
+- review editing;
+- a mic check and speech setup before every talk;
+- live following of the speaker, with spoken commands;
+- the presentation window on a chosen display;
+- quality checks for the acceptance run in Settings.
+
+What remains: the recorded acceptance run and failure matrix on the demo machine (QA-01, QA-02) and the security and privacy review (SEC-01). The desktop application is planned for a future version ([decision record 0018](docs/blueprint/adr/0018-desktop-app-in-a-future-version.md)).
 
 The board tracks the remaining work only; everything landed before the board existed still counts
 toward the submission scope. The day-by-day plan is [docs/product/roadmap.md](docs/product/roadmap.md).
 
 Submission: Wednesday 9 December 2026, before midday.
+
+## Built with
+
+| Layer | Choice |
+|---|---|
+| App | React, Vite, TypeScript and Tailwind on Vercel ([0011](docs/blueprint/adr/0011-web-frontend-stack.md)) |
+| Accounts and data | Firebase Auth and Firestore ([0012](docs/blueprint/adr/0012-accounts-and-cloud-data-on-firebase.md)) |
+| AI in the product | Groq `openai/gpt-oss-120b` behind `/api/ai`: slide preparation, teleprompter speech, unclear matches and session summaries ([0014](docs/blueprint/adr/0014-ai-preparation-on-the-server-with-groq.md)) |
+| Speech | Chrome on-device recognition, with a cloud Whisper engine as fallback ([0013](docs/blueprint/adr/0013-speech-engines-and-offline-fallback.md), [0019](docs/blueprint/adr/0019-speech-setup-before-every-talk.md)) |
+| Building the product | **Claude Code** (Anthropic's coding agent). It wrote and reviewed code, tests and documentation in pull requests that the team reviews. Commits it made carry a `Co-Authored-By: Claude` line |
 
 ## Repository
 

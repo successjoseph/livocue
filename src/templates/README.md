@@ -9,6 +9,14 @@ Each file here is one template, in the format agreed in [template-requirements.m
 | Lecture Hall | Lecture, class, project defence | Whiteboard, Chalkboard | Ink Blue, Marker Red |
 | Ledger | Investor update, business review | Slate, Statement | Emerald, Signal |
 | Workshop | Training, onboarding | Cream, Sky, Night | Coral, Violet |
+| Harvest | Community meeting, NGO report, agriculture | Soil, Millet | Maize, Leaf |
+| Midnight | Product launch, tech talk, demo day | Deep, Frost | Aurora, Pulse |
+| Campus | Seminar, project defence, class presentation | Notebook, Library | Crest, Ivy |
+| Clinic | Health talk, medical seminar, wellness | Ward, Night shift | Teal, Coral |
+| Summit | Keynote, conference, town hall | Stage, Press | Volt, Flare |
+| Bloom | Wedding, celebration, award night | Blush, Plum | Rose gold, Lilac |
+| Praise | Youth fellowship, praise night, Bible study | Glory, Dawn | Gold, Flame |
+| Atelier | Portfolio, creative pitch, agency proposal | Gallery, Studio | Terracotta, Cobalt |
 
 ## Fields
 

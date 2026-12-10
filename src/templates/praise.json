@@ -1,0 +1,314 @@
+{
+  "id": "praise",
+  "name": "Praise",
+  "version": 1,
+  "description": "Vivid and joyful: rich purple gradients and large centred verses, for youth fellowship and praise nights.",
+  "suits": [
+    "Youth fellowship",
+    "Praise night",
+    "Bible study"
+  ],
+  "palettes": [
+    {
+      "id": "glory",
+      "name": "Glory",
+      "mode": "dark",
+      "background": "linear-gradient(135deg,#1E0B3B 0%,#3A0F5C 100%)",
+      "stops": [
+        "#1E0B3B",
+        "#3A0F5C"
+      ],
+      "ink": "#FFF6E8",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(255,246,232,0.05)",
+      "contrast": {
+        "ink": 13.97,
+        "muted": 7.72
+      }
+    },
+    {
+      "id": "dawn",
+      "name": "Dawn",
+      "mode": "light",
+      "background": "#FFF8EE",
+      "stops": [
+        "#FFF8EE"
+      ],
+      "ink": "#2A0F45",
+      "mutedAlpha": 0.72,
+      "panel": "rgba(42,15,69,0.05)",
+      "contrast": {
+        "ink": 15.9,
+        "muted": 6.72
+      }
+    }
+  ],
+  "accents": [
+    {
+      "id": "gold",
+      "name": "Gold",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#FFD166,#FFE29E)",
+        "solid": "#FFD166"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#8C5A00,#704800)",
+        "solid": "#8C5A00"
+      },
+      "contrast": {
+        "glory": 10.38,
+        "dawn": 5.57
+      }
+    },
+    {
+      "id": "flame",
+      "name": "Flame",
+      "onDark": {
+        "gradient": "linear-gradient(90deg,#FF8A5B,#FFB08F)",
+        "solid": "#FF8A5B"
+      },
+      "onLight": {
+        "gradient": "linear-gradient(90deg,#B23A0E,#922F0B)",
+        "solid": "#B23A0E"
+      },
+      "contrast": {
+        "glory": 6.44,
+        "dawn": 5.68
+      }
+    }
+  ],
+  "fonts": {
+    "heading": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 700
+    },
+    "body": {
+      "family": "Instrument Sans Variable",
+      "css": "var(--font-sans)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource-variable/instrument-sans",
+      "weight": 400
+    },
+    "quote": {
+      "family": "Instrument Serif",
+      "css": "var(--font-serif)",
+      "licence": "SIL Open Font License 1.1 (web embedding and offline use allowed)",
+      "package": "@fontsource/instrument-serif",
+      "weight": 400
+    }
+  },
+  "type": {
+    "title": 7.2,
+    "heading": 4.8,
+    "statement": 8.0,
+    "supporting": 2.3,
+    "listItem": 2.3,
+    "label": 1.2,
+    "quote": 4.6,
+    "verse": 4.4,
+    "source": 1,
+    "minimum": 1.6
+  },
+  "style": {
+    "radius": 0.6,
+    "rule": "bar",
+    "listMarker": "dash",
+    "decoration": "none",
+    "headingCase": "none",
+    "headingTracking": "-0.01em",
+    "gradientHeadings": true,
+    "quoteMark": "serif",
+    "defaultVariant": "centred"
+  },
+  "layouts": {
+    "title": {
+      "use": "First slide",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "title",
+          "maxLines": 2,
+          "maxChars": 70
+        },
+        {
+          "name": "presenter",
+          "maxChars": 60
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "statement": {
+      "use": "One main idea",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "supporting",
+          "maxChars": 500
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 2
+    },
+    "list": {
+      "use": "Two to four points",
+      "areas": [
+        {
+          "name": "label",
+          "maxChars": 40
+        },
+        {
+          "name": "heading",
+          "maxWords": 12
+        },
+        {
+          "name": "items",
+          "minItems": 2,
+          "maxItems": 4,
+          "maxChars": 90
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 2
+    },
+    "section": {
+      "use": "Divider between parts",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 12
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "image": {
+      "use": "Heading with a picture",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 10
+        },
+        {
+          "name": "supporting",
+          "maxChars": 200
+        },
+        {
+          "name": "picture"
+        }
+      ],
+      "variants": [
+        "left"
+      ],
+      "arrangements": 1
+    },
+    "quote": {
+      "use": "A quotation, shown only when spoken",
+      "areas": [
+        {
+          "name": "quotation",
+          "maxChars": 300
+        },
+        {
+          "name": "author",
+          "maxChars": 60,
+          "whenMissing": "Add attribution"
+        },
+        {
+          "name": "authorNote",
+          "maxChars": 80
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "scripture": {
+      "use": "A Bible passage, shown only when spoken",
+      "areas": [
+        {
+          "name": "reference",
+          "maxChars": 40,
+          "alwaysVisible": true
+        },
+        {
+          "name": "verse",
+          "maxChars": 1400,
+          "fit": "steps"
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    },
+    "closing": {
+      "use": "Last slide",
+      "areas": [
+        {
+          "name": "heading",
+          "maxWords": 6
+        },
+        {
+          "name": "supporting",
+          "maxChars": 120
+        }
+      ],
+      "variants": [
+        "left",
+        "centred"
+      ],
+      "arrangements": 1
+    }
+  },
+  "picture": {
+    "position": "right",
+    "ratio": "16:9",
+    "width": 38,
+    "safeMargin": 6,
+    "fallback": "gradient-shape",
+    "supplied": [],
+    "suppliedFormat": "SVG or PNG charts, at least 1600 px wide, licence must allow redistribution"
+  },
+  "fitting": {
+    "overflow": "shrink-then-ellipsis",
+    "stepFactor": 0.88,
+    "minimum": 1.6,
+    "longestTitleChars": 70,
+    "longestHeadingChars": 80
+  },
+  "motion": {
+    "transition": "fade",
+    "ms": 320,
+    "overlay": "fade",
+    "overlayMs": 180,
+    "canDisable": true
+  }
+}

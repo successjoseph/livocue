@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, EyeOff, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, EyeOff, Maximize2, Minimize2, MonitorUp, PictureInPicture2, Quote, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -11,7 +11,9 @@ import { Follower, type FollowState } from "../lib/follow";
 import { mmss } from "../lib/format";
 import { Matcher, words as contentWords, type Decision } from "../lib/matcher";
 import { openPip, pipSupported } from "../lib/pip";
-import { fillVerse } from "../lib/prepare";
+import { exitFullscreen, screenSizedPopup, toggleFullscreen, useIsFullscreen } from "../lib/fullscreen";
+import { fillVerse, withBody } from "../lib/prepare";
+import { holdSeconds } from "../lib/reading";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
 import { buildScript as buildDeckScript } from "../lib/script";
@@ -95,8 +97,9 @@ export function Presenter() {
       dead = true;
     };
   }, [deck]);
-  if (!deck) return <Navigate to="/presentations" replace />;
-  const shownDeck = filled ? { ...deck, slides: filled } : deck;
+  // Slides with only a heading show supporting text from their notes. Kept stable so the matcher is not rebuilt.
+  const shownDeck = useMemo(() => (deck ? { ...deck, slides: (filled ?? deck.slides).map(withBody) } : null), [deck, filled]);
+  if (!deck || !shownDeck) return <Navigate to="/presentations" replace />;
   return <Live key={deck.id} deck={shownDeck} settings={settings} addSession={addSession} demo={Boolean(user?.demo)} />;
 }
 
@@ -138,6 +141,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const canPip = useMemo(() => pipSupported(), []);
   const [stage, setStage] = useState(canPip);
   const [pip, setPip] = useState<Window | null>(null);
+  const full = useIsFullscreen();
   const pipRef = useRef<Window | null>(null);
 
   const current = aux ?? mains[mainIdx] ?? mains[0]!;
@@ -150,6 +154,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const live = useRef({ sec, mainIdx, auto, pauseLeft, aux: false });
   live.current = { sec, mainIdx, auto, pauseLeft, aux: aux !== null };
   const lastAi = useRef(0);
+  const lastAux = useRef({ id: "", at: 0 });
 
   const publish = useCallback(() => {
     channel.current?.send({ slide: stateRef.current.slide, theme: deck.theme, visuals: deck.visuals, blank: stateRef.current.blank });
@@ -189,9 +194,16 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
 
   const showAux = useCallback(
     (target: Slide, why: string) => {
+      // Speech is matched many times a second while the same words are still in the window. Without this
+      // the same quote or verse restarts its timer each time, never leaves, and blocks the slides behind it.
+      // The slide stays up as long as it takes to read aloud, and cannot restart its timer during that time.
+      const now = Date.now();
+      const hold = holdSeconds(target);
+      if (lastAux.current.id === target.id && now - lastAux.current.at < Math.max(20, hold) * 1000) return;
+      lastAux.current = { id: target.id, at: now };
       shown.current.add(target.id);
       setAux(target);
-      setAuxLeft(10);
+      setAuxLeft(hold);
       setNote(`${why} · ${target.source ?? "Bible library"}`);
     },
     [],
@@ -379,7 +391,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const openControls = useCallback(async () => {
     if (pipRef.current) return;
     try {
-      const win = await openPip();
+      const win = await openPip(1100, 620);
       pipRef.current = win;
       win.addEventListener("pagehide", () => {
         pipRef.current = null;
@@ -393,6 +405,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
 
   function leaveStage() {
     setStage(false);
+    exitFullscreen();
     pipRef.current?.close();
   }
 
@@ -408,6 +421,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); manual(mainIdx + 1); }
       else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); manual(mainIdx - 1); }
       else if (e.key.toLowerCase() === "b") setBlank((b) => !b);
+      else if (e.key.toLowerCase() === "f" && stage) toggleFullscreen();
       else if (e.key === "Escape" && stage) leaveStage();
     };
     window.addEventListener("keydown", onKey);
@@ -464,18 +478,31 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         <span className={`flex items-center gap-2 ${mic.state === "on" ? "" : "text-warn"}`}><span className={`size-2 rounded-full ${mic.state === "on" ? "bg-ok" : "bg-warn"}`} aria-hidden />{micLabel}</span>
         <span className="text-muted">Speech: {engine}</span>
       </div>
-      <div className={`overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
-        {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div className="flex w-[44%] min-w-0 flex-col gap-2">
+        <div className={`relative overflow-hidden rounded-lg ${blank ? "bg-surface-2" : "ring-1 ring-white/15"}`}>
+          {blank ? <div className="grid aspect-video place-items-center text-muted">Screen is blank</div> : <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />}
+          {next && (
+            <div className="absolute bottom-2 right-2 w-[30%] overflow-hidden rounded-md shadow-lg ring-1 ring-white/30">
+              <SlideView slide={next} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
+              <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[9px] uppercase tracking-wide text-white">Next</span>
+            </div>
+          )}
+        </div>
+          {aux && <p className="text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</p>}
+          {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-line bg-surface p-4">
+          <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
+          <Reader model={model} state={follow} slideCount={mains.length} large />
+        </div>
       </div>
-      {aux && <p className="text-warn">Returns to slide {mainIdx + 1} in {auxLeft}s</p>}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-nowrap items-center gap-3 whitespace-nowrap">
         <Button size="sm" variant="secondary" onClick={() => manual(mainIdx - 1)} aria-label="Previous slide"><ChevronLeft className="size-3.5" aria-hidden />Back</Button>
         <Button size="sm" variant="primary" onClick={() => manual(mainIdx + 1)} aria-label="Next slide">Next<ChevronRight className="size-3.5" aria-hidden /></Button>
         <span className="text-muted">Slide {mainIdx + 1} of {mains.length}</span>
-        <Button size="sm" variant="secondary" className="ml-auto" aria-pressed={blank} onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
-      </div>
-      <div className="flex items-center justify-between">
-        <label className="flex cursor-pointer items-center gap-2 text-muted">
+        <Button size="sm" variant="secondary" aria-pressed={blank} onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-muted">
           <span>Auto-follow{pauseLeft > 0 ? ` paused ${pauseLeft}s` : ""}</span>
           <button role="switch" aria-checked={auto} aria-label="Auto-follow" onClick={() => setAuto((a) => !a)} className={`h-5 w-9 rounded-full p-0.5 transition-colors ${auto ? "bg-accent" : "bg-surface-2"}`}>
             <span className={`block size-4 rounded-full bg-white transition-transform ${auto ? "translate-x-4" : ""}`} />
@@ -483,17 +510,6 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         </label>
         <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
       </div>
-      {next && (
-        <div>
-          <p className="mb-1 text-[11px] uppercase tracking-[0.12em] text-muted">Up next</p>
-          <div className="w-40 overflow-hidden rounded-md ring-1 ring-white/10"><SlideView slide={next} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} /></div>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3">
-        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-muted">Your script</p>
-        <Reader model={model} state={follow} slideCount={mains.length} />
-      </div>
-      {note && <p className="text-muted"><span className="mr-2 inline-block h-3 w-0.5 translate-y-0.5 rounded bg-accent" />{note}</p>}
       {problem && <p role="alert" className="text-warn">{problem}</p>}
     </div>
   );
@@ -508,9 +524,14 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
               <SlideView slide={current} template={deck.template} theme={deck.theme} visuals={deck.visuals} accent={deck.accent} />
             </div>
           )}
-          <button onClick={leaveStage} aria-label="Leave the presentation" title="Leave (Esc)" className="absolute right-3 top-3 grid size-7 place-items-center rounded-full bg-white/10 text-white/60 opacity-40 transition hover:bg-white/20 hover:opacity-100">
-            <X className="size-4" aria-hidden />
-          </button>
+          <div className="absolute right-3 top-3 flex items-center gap-2">
+            <button onClick={() => toggleFullscreen()} aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen (F)" : "Full screen (F)"} className={`flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70 transition hover:bg-white/20 hover:opacity-100 ${full ? "opacity-30" : "opacity-80"}`}>
+              {full ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{full ? "" : "Full screen"}
+            </button>
+            <button onClick={leaveStage} aria-label="Leave the presentation" title="Leave (Esc)" className="grid size-7 place-items-center rounded-full bg-white/10 text-white/60 opacity-40 transition hover:bg-white/20 hover:opacity-100">
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
           {!pip && (
             <button onClick={() => void openControls()} className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs text-white/70 opacity-60 transition hover:bg-white/20 hover:opacity-100">
               <PictureInPicture2 className="size-3.5" aria-hidden />Open controls
@@ -534,8 +555,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             </button>
           </label>
           <Button size="sm" variant="secondary" aria-pressed={blank} aria-label="Blank screen" onClick={() => setBlank((b) => !b)}><EyeOff className="size-3.5" aria-hidden />{blank ? "Show" : "Blank"}</Button>
-          {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
-          <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", "popup,width=1280,height=720")}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
+          {canPip && !stage && <Button size="sm" variant="secondary" onClick={() => { setStage(true); if (!full) toggleFullscreen(); void openControls(); }}><PictureInPicture2 className="size-3.5" aria-hidden />Present here</Button>}
+          <Button size="sm" variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-window", screenSizedPopup())}><MonitorUp className="size-3.5" aria-hidden />Window</Button>
           <Button size="sm" variant="danger" disabled={saving} onClick={() => void end()}><Square className="size-3 fill-current" aria-hidden />{saving ? "Saving…" : "End"}</Button>
         </div>
       </header>
@@ -591,7 +612,7 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
             {auxes.map((s) => (
               <li key={s.id} className="shrink-0">
                 <button
-                  onClick={() => { shown.current.add(s.id); setAux(s); setAuxLeft(10); }}
+                  onClick={() => { shown.current.add(s.id); setAux(s); setAuxLeft(holdSeconds(s)); }}
                   aria-label={`Show ${label(deck, s)}`}
                   className={`relative block w-28 overflow-hidden rounded-md ring-2 ${aux?.id === s.id ? "ring-accent" : "ring-transparent opacity-70 hover:opacity-100"}`}
                 >

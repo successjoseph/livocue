@@ -70,3 +70,32 @@ body {
 @keyframes lc-slide {
   from { opacity: 0; transform: translateX(3%); }
 }
+
+/* Landing page: slides drifting sideways in rows. */
+@keyframes river-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.river-track {
+  animation: river-drift var(--river-seconds, 50s) linear infinite;
+  will-change: transform;
+}
+
+.river-reverse {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .river-track {
+    animation: none !important;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}

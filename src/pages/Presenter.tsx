@@ -18,16 +18,12 @@ import { holdSeconds } from "../lib/reading";
 import { formatRef, parseSlideReference, type Ref } from "../lib/scripture";
 import type { SpeechEvent } from "../lib/speech";
 import { buildScript as buildDeckScript } from "../lib/script";
-import { createSpeech } from "../lib/speechEngine";
+import { createPlannedSpeech } from "../lib/speechEngine";
+import type { SpeechPlan } from "../lib/speechSetup";
+import { SpeechCheck } from "../components/SpeechCheck";
 import { useStore } from "../lib/store";
 import type { Presentation, Slide, TranscriptLine } from "../lib/types";
 import { useMicrophone } from "../lib/useMicrophone";
-
-/**
- * Speech engine used while presenting. "browser" is on-device only: fast, works offline, and may hear
- * words wrong, which the matcher tolerates. Set to "auto" to bring the cloud engine back.
- */
-const SPEECH_MODE: "browser" | "cloud" | "auto" = "browser";
 
 interface ScriptEvent {
   at: number;
@@ -79,8 +75,9 @@ const label = (deck: Presentation, s: Slide) => {
 
 export function Presenter() {
   const { id = "" } = useParams();
-  const { presentations, settings, addSession, user } = useStore();
+  const { presentations, settings, addSession, user, saveSettings } = useStore();
   const deck = presentations.find((p) => p.id === id);
+  const [plan, setPlan] = useState<SpeechPlan | null>(null);
   // Scripture slides saved before the Bible library existed get their verse text now, in memory only.
   const [filled, setFilled] = useState<Slide[] | null>(null);
   useEffect(() => {
@@ -101,10 +98,30 @@ export function Presenter() {
   // Slides with only a heading show supporting text from their notes. Kept stable so the matcher is not rebuilt.
   const shownDeck = useMemo(() => (deck ? { ...deck, slides: (filled ?? deck.slides).map(withBody) } : null), [deck, filled]);
   if (!deck || !shownDeck) return <Navigate to="/presentations" replace />;
-  return <Live key={deck.id} deck={shownDeck} settings={settings} addSession={addSession} demo={Boolean(user?.demo)} />;
+  // Every presentation starts with a mic check and speech setup (LIVE-01).
+  if (!plan) {
+    const manual: SpeechPlan = { engine: "manual", lang: CONFIG.speech.lang, summary: "", audioGoes: "Nothing is recorded." };
+    return (
+      <div className="flex h-full flex-col overflow-y-auto">
+        <div className="border-b border-line px-6 py-4">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted">Before you present</p>
+          <h1 className="mt-1 text-lg font-semibold">{deck.title}</h1>
+        </div>
+        <div className="flex-1 px-6 py-6">
+          <SpeechCheck
+            deviceId={settings.microphoneId}
+            devicesChanged={(microphoneId) => saveSettings({ ...settings, microphoneId })}
+            onStart={setPlan}
+            onManual={() => setPlan(manual)}
+          />
+        </div>
+      </div>
+    );
+  }
+  return <Live key={deck.id} deck={shownDeck} settings={settings} addSession={addSession} demo={Boolean(user?.demo)} plan={plan} />;
 }
 
-function Live({ deck, settings, addSession, demo }: { deck: Presentation; settings: ReturnType<typeof useStore>["settings"]; addSession: ReturnType<typeof useStore>["addSession"]; demo: boolean }) {
+function Live({ deck, settings, addSession, demo, plan }: { deck: Presentation; settings: ReturnType<typeof useStore>["settings"]; addSession: ReturnType<typeof useStore>["addSession"]; demo: boolean; plan: SpeechPlan }) {
   const navigate = useNavigate();
   const mains = useMemo(() => deck.slides.filter((s) => s.kind === "main"), [deck.slides]);
   const auxes = useMemo(() => deck.slides.filter((s) => s.kind === "aux"), [deck.slides]);
@@ -120,7 +137,8 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
   const returned = useRef(false);
   // After the presenter moves a slide by hand it stays put until the speaker reaches a different part of the script.
   const override = useRef<{ speakerSlide: number } | null>(null);
-  const mic = useMicrophone(settings.microphoneId);
+  // No microphone at all when presenting by hand.
+  const mic = useMicrophone(settings.microphoneId, plan.engine !== "manual");
 
   const [sec, setSec] = useState(0);
   const [mainIdx, setMainIdx] = useState(0);
@@ -271,8 +289,10 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
         return;
       }
       if (e.kind === "note") {
-        if (/cloud engine\./i.test(e.text) && /^Using/.test(e.text)) setEngine("Cloud");
+        if (/cloud engine\./i.test(e.text) && /^(Using|.*Switching to LivoCue)/.test(e.text)) setEngine("Cloud");
         else if (/^Using on-device/.test(e.text)) setEngine("On-device");
+        else if (/^Live following is off/.test(e.text)) setEngine("Off");
+        if (/Switching to/.test(e.text)) setNote(e.text);
         return;
       }
       if (e.kind === "start") return setProblem("");
@@ -357,11 +377,11 @@ function Live({ deck, settings, addSession, demo }: { deck: Presentation; settin
       setEngine("Sample");
       return;
     }
-    setEngine("Starting");
-    const speech = createSpeech(SPEECH_MODE, { lang: CONFIG.speech.lang, onDevice: true, phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
+    setEngine(plan.engine === "manual" ? "Off" : plan.engine === "device" ? "On-device" : plan.engine === "cloud" ? "Cloud" : "Browser service");
+    const speech = createPlannedSpeech(plan, { lang: plan.lang, onDevice: plan.engine === "device", phrases: vocabKey ? vocabKey.split("|") : [] }, (e) => speechRef.current(e));
     void speech.start();
     return () => speech.stop();
-  }, [source, vocabKey]);
+  }, [source, vocabKey, plan]);
 
   // Each second: count down the auxiliary return and the manual pause, and run the sample script.
   useEffect(() => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Button, Field, Input, PageTitle, Segmented } from "../components/ui";
 import { useStore } from "../lib/store";
 import { BIBLE_TRANSLATIONS, PLAN, type Settings as SettingsType } from "../lib/types";
-import { useMicrophone } from "../lib/useMicrophone";
+import { SpeechCheck } from "../components/SpeechCheck";
 
 export function Settings() {
   const { user, settings, saveSettings, updateUser } = useStore();
@@ -11,7 +11,6 @@ export function Settings() {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [saved, setSaved] = useState(false);
-  const mic = useMicrophone(draft.microphoneId);
 
   useEffect(() => {
     if (!saved) return;
@@ -20,7 +19,6 @@ export function Settings() {
   }, [saved]);
 
   const set = <K extends keyof SettingsType>(k: K, v: SettingsType[K]) => setDraft((d) => ({ ...d, [k]: v }));
-  const bars = Array.from({ length: 14 }, (_, i) => mic.level * 14 > i);
 
   function save() {
     saveSettings(draft);
@@ -35,18 +33,11 @@ export function Settings() {
         <section className="space-y-5 rounded-2xl border border-line bg-surface p-6" aria-labelledby="presenting">
           <h2 id="presenting" className="text-sm font-medium">Presenting</h2>
 
-          <Field label="Microphone">
-            <Select value={draft.microphoneId} onChange={(v) => set("microphoneId", v)} label="Microphone">
-              <option value="default">System default</option>
-              {mic.devices.filter((d) => d.deviceId !== "default").map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
-            </Select>
-            <div className="mt-2 flex items-center gap-3 text-[11px] text-faint" aria-live="polite">
-              <span className="uppercase tracking-wider">Input level</span>
-              <span className="flex h-4 items-end gap-0.5" aria-hidden>{bars.map((on, i) => <span key={i} className={`w-1 rounded-sm ${on ? "bg-ok" : "bg-surface-2"}`} style={{ height: `${40 + (i % 4) * 15}%` }} />)}</span>
-              {mic.state === "denied" && <span className="text-warn">Microphone access is blocked. Allow it in your browser or system settings.</span>}
-              {mic.state === "unavailable" && <span className="text-warn">No microphone found.</span>}
-            </div>
-          </Field>
+          <div>
+            <p className="mb-1.5 text-xs text-muted">Microphone and speech setup</p>
+            <p className="mb-3 text-[11px] leading-relaxed text-faint">The same check runs before every presentation. Install the speech pack here ahead of time so the first talk starts straight away.</p>
+            <SpeechCheck variant="settings" deviceId={draft.microphoneId} devicesChanged={(v) => set("microphoneId", v)} />
+          </div>
 
           <Field label="Bible translation">
             <Select value={draft.bibleTranslation} onChange={(v) => set("bibleTranslation", v)} label="Bible translation">

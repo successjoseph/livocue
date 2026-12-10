@@ -1,5 +1,6 @@
 import { CloudSession } from "./cloudSpeech";
 import { SpeechSession, type SpeechEvent, type SpeechOptions } from "./speech";
+import { fallbackAfter, type EngineChoice, type SpeechPlan } from "./speechSetup";
 
 export type EngineMode = "browser" | "cloud" | "auto";
 
@@ -72,6 +73,64 @@ class AutoSession implements Engine {
     await this.current.start();
     if (!blocked) this.emit({ kind: "note", text: kind === "cloud" ? "Using the cloud engine." : "Using on-device recognition." });
   }
+}
+
+/**
+ * Runs the engine the speech setup chose, and moves to the cloud engine if the browser's recogniser
+ * gives up during the talk (for example "language-not-supported" when a pack is missing after all).
+ */
+class PlannedSession implements Engine {
+  private current: Engine | null = null;
+  private engine: EngineChoice;
+  private wanted = false;
+
+  constructor(private plan: SpeechPlan, private opts: SpeechOptions, private emit: (e: SpeechEvent) => void) {
+    this.engine = plan.engine;
+  }
+
+  start() {
+    this.wanted = true;
+    this.use(this.engine);
+  }
+
+  stop() {
+    this.wanted = false;
+    this.current?.stop();
+    this.current = null;
+  }
+
+  private use(engine: EngineChoice) {
+    this.current?.stop();
+    this.engine = engine;
+    if (engine === "manual") {
+      this.current = null;
+      this.emit({ kind: "note", text: "Live following is off. Move the slides by hand." });
+      return;
+    }
+    const forward = (e: SpeechEvent) => {
+      if (e.kind === "error") {
+        const next = fallbackAfter(this.engine, e.error, navigator.onLine);
+        if (next && this.wanted) {
+          this.emit({ kind: "note", text: `The browser's speech recognition stopped (${e.error}). Switching to LivoCue's cloud engine.` });
+          this.use(next);
+          return;
+        }
+      }
+      // Stopping one engine to start the next must not look like the session ending.
+      if (e.kind === "end" && !e.wanted && this.wanted) return;
+      this.emit(e);
+    };
+    const opts = { ...this.opts, lang: this.plan.lang };
+    this.current =
+      engine === "cloud"
+        ? new CloudSession(opts, forward)
+        : new SpeechSession({ ...opts, onDevice: engine === "device" }, forward);
+    void this.current.start();
+  }
+}
+
+export function createPlannedSpeech(plan: SpeechPlan, opts: SpeechOptions, emit: (e: SpeechEvent) => void): Engine {
+  return new PlannedSession(plan, opts, emit);
 }
 
 export function createSpeech(mode: EngineMode, opts: SpeechOptions, emit: (e: SpeechEvent) => void): Engine {

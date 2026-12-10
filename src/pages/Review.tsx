@@ -1,10 +1,11 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { StageBar } from "../components/Shell";
 import { SlideView } from "../components/SlideView";
 import { Button, Segmented } from "../components/ui";
 import { aiAvailable, AiError } from "../lib/ai";
+import { blankSlide, canDelete, canMove, deleteSlide, insertSlide, moveSlide } from "../lib/deck";
 import { regenerateSlide, withBody } from "../lib/prepare";
 import { screenSizedPopup } from "../lib/fullscreen";
 import { useStore } from "../lib/store";
@@ -51,6 +52,30 @@ export function Review() {
   function patch(changes: Partial<Slide>) {
     if (!slide || !deck) return;
     savePresentation({ ...deck, slides: deck.slides.map((s) => (s.id === slide.id ? { ...s, ...changes } : s)) });
+  }
+
+  function addSlide() {
+    if (!deck) return;
+    const fresh = blankSlide(tab, `s-${crypto.randomUUID().slice(0, 8)}`);
+    savePresentation({ ...deck, slides: insertSlide(deck.slides, fresh, slide?.kind === tab ? slide.id : undefined) });
+    setSelected(fresh.id);
+    setFlash({ ok: true, text: tab === "main" ? "Slide added. Write its heading and text." : "Quote slide added. Type the quotation and who said it." });
+  }
+
+  function removeSlide() {
+    if (!slide || !deck || !canDelete(deck.slides, slide.id)) return;
+    if (!window.confirm(`Delete "${slide.heading || "this slide"}"? This cannot be undone.`)) return;
+    const pos = list.indexOf(slide);
+    const slides = deleteSlide(deck.slides, slide.id);
+    savePresentation({ ...deck, slides });
+    const rest = slides.filter((s) => s.kind === slide.kind);
+    setSelected(rest[Math.min(pos, rest.length - 1)]?.id ?? slides[0]?.id ?? "");
+    setFlash({ ok: true, text: "Slide deleted." });
+  }
+
+  function move(by: -1 | 1) {
+    if (!slide || !deck) return;
+    savePresentation({ ...deck, slides: moveSlide(deck.slides, slide.id, by) });
   }
 
   async function regenerate() {
@@ -116,6 +141,11 @@ export function Review() {
               </li>
             ))}
           </ol>
+          <div className="border-t border-line p-3">
+            <Button className="w-full" size="sm" variant="secondary" onClick={addSlide}>
+              <Plus className="size-4" aria-hidden />{tab === "main" ? "Add slide" : "Add quote slide"}
+            </Button>
+          </div>
         </aside>
 
         <section className="flex min-h-0 flex-col items-center justify-center overflow-y-auto p-8">
@@ -178,6 +208,15 @@ export function Review() {
                   <RefreshCw className={`size-4 ${regenerating ? "animate-spin" : ""}`} aria-hidden />{regenerating ? "Regenerating…" : "Regenerate this slide"}
                 </Button>
               )}
+              <div className="flex flex-wrap gap-2">
+                {slide.kind === "main" && (
+                  <>
+                    <Button size="sm" variant="secondary" disabled={!canMove(deck.slides, slide.id, -1)} onClick={() => move(-1)} aria-label="Move slide earlier"><ArrowUp className="size-4" aria-hidden />Earlier</Button>
+                    <Button size="sm" variant="secondary" disabled={!canMove(deck.slides, slide.id, 1)} onClick={() => move(1)} aria-label="Move slide later"><ArrowDown className="size-4" aria-hidden />Later</Button>
+                  </>
+                )}
+                <Button size="sm" variant="danger" className="ml-auto" disabled={!canDelete(deck.slides, slide.id)} onClick={removeSlide} aria-label="Delete slide"><Trash2 className="size-4" aria-hidden />Delete</Button>
+              </div>
               {flash && <p role="status" className={`text-xs ${flash.ok ? "text-ok" : "text-warn"}`}>{flash.text}</p>}
             </div>
           )}

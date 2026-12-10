@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { StageBar } from "../components/Shell";
 import { SlideView } from "../components/SlideView";
 import { Button, Segmented } from "../components/ui";
-import { aiAvailable, AiError } from "../lib/ai";
+import { aiAvailable, AiError, aiSpeech } from "../lib/ai";
+import { applySpeech, judgeSpeech, speechRequest } from "../lib/speechWriter";
 import { blankSlide, canDelete, canMove, deleteSlide, insertSlide, moveSlide } from "../lib/deck";
 import { regenerateSlide, withBody } from "../lib/prepare";
 import { screenSizedPopup } from "../lib/fullscreen";
@@ -29,6 +30,7 @@ export function Review() {
   const [selected, setSelected] = useState<string>("");
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [regenerating, setRegenerating] = useState(false);
+  const [writing, setWriting] = useState(false);
 
   // Decks prepared before every slide had body text: fill it in from the notes once, and save.
   useEffect(() => {
@@ -105,6 +107,25 @@ export function Review() {
   }
   const canRegenerate = slide?.kind === "main" && slide.layout !== "title" && slide.layout !== "closing";
 
+  // AIL-05: the teleprompter needs words to say. Offer the AI speech when the script is notes, not a speech.
+  const needsSpeech = deck.scriptSource !== "ai" && !judgeSpeech(deck.script ?? "").speech;
+  async function writeSpeech() {
+    if (!deck || writing) return;
+    if (deck.scriptSource === "ai" && !window.confirm("Write the speech again? The current one is replaced.")) return;
+    setWriting(true);
+    setFlash(null);
+    try {
+      const { sections } = await aiSpeech(speechRequest(deck));
+      const latest = presentations.find((p) => p.id === deck.id) ?? deck;
+      savePresentation(applySpeech(latest, sections));
+      setFlash({ ok: true, text: "The AI wrote a speech for the teleprompter from your slides and notes. Read it through before you present." });
+    } catch (e) {
+      setFlash({ ok: false, text: e instanceof AiError ? `The speech could not be written: ${e.message}` : "The speech could not be written." });
+    } finally {
+      setWriting(false);
+    }
+  }
+
   const present = () => {
     navigate(`/p/${deck.id}/live`);
   };
@@ -112,6 +133,12 @@ export function Review() {
   return (
     <div className="flex h-full flex-col">
       <StageBar title={deck.title} subtitle={`${deck.presenter} · ${deck.theme[0]!.toUpperCase() + deck.theme.slice(1)} theme · Saved`}>
+        {aiAvailable() && !user?.demo && (needsSpeech || deck.scriptSource === "ai") && (
+          <Button variant="secondary" disabled={writing} onClick={() => void writeSpeech()} title="Write what to say for the teleprompter from the slides and notes">
+            {writing ? <RefreshCw className="size-4 animate-spin" aria-hidden /> : <FileText className="size-4" aria-hidden />}
+            {deck.scriptSource === "ai" ? "Rewrite speech" : "Write speech with AI"}
+          </Button>
+        )}
         <Button variant="secondary" onClick={() => window.open(`/window/${deck.id}`, "livocue-preview", screenSizedPopup())}>Preview</Button>
         <Button variant="primary" onClick={present}>Present</Button>
       </StageBar>

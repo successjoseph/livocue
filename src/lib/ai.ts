@@ -11,7 +11,7 @@ export class AiError extends Error {
 
 export const aiAvailable = () => Boolean(auth?.currentUser);
 
-async function call<T>(action: "prepare" | "match" | "summarize", body: unknown, timeoutMs: number): Promise<T> {
+async function call<T>(action: "prepare" | "match" | "summarize" | "speech", body: unknown, timeoutMs: number): Promise<T> {
   const token = await auth?.currentUser?.getIdToken();
   if (!token) throw new AiError("signed-out", "Sign in with an account to use AI.");
   const ctrl = new AbortController();
@@ -60,3 +60,6 @@ export const aiMatch = (input: { recent: string; currentId: string; candidates: 
 
 export const aiSummarize = (input: { title: string; transcript: string }) =>
   call<{ summary: string; topics: string[]; actionItems: string[] }>("summarize", input, 20_000);
+
+export const aiSpeech = (input: ReturnType<typeof import("./speechWriter").speechRequest>) =>
+  call<{ sections: { slideId: string; speech: string }[] }>("speech", input, 90_000);

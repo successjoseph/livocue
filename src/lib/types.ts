@@ -48,6 +48,8 @@ export interface Presentation {
   files: string[];
   /** The speaker's notes as one text. The presenter view follows the speaker along it. */
   script?: string;
+  /** "ai" when the documents held notes rather than a speech and the AI wrote the script. */
+  scriptSource?: "notes" | "ai";
   slides: Slide[];
 }
 

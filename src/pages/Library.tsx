@@ -45,7 +45,7 @@ function Card({ p }: { p: Presentation }) {
         onClick={() => setAsking(true)}
         aria-label={`Delete ${p.title}`}
         title="Delete"
-        className="absolute right-4 top-4 grid size-8 place-items-center rounded-lg bg-black/55 text-white/80 opacity-0 transition-opacity hover:bg-bad/80 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+        className="absolute right-4 top-4 grid size-8 place-items-center rounded-lg bg-black/55 text-white/80 transition-opacity hover:bg-bad/80 hover:text-white pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
       >
         <Trash2 className="size-4" aria-hidden />
       </button>
@@ -89,7 +89,7 @@ export function Home() {
     <>
       <PageTitle action={<NewButton />}>{greeting()}, {first}</PageTitle>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
           { to: "/new", icon: Upload, label: "Upload documents" },
           { to: "/new?tab=paste", icon: ClipboardList, label: "Paste text" },
@@ -102,22 +102,22 @@ export function Home() {
         ))}
       </div>
 
-      <div className="mt-8 flex items-baseline justify-between">
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-sm font-medium">Continue where you left off</h2>
         <Link to="/presentations" className="text-xs text-muted underline underline-offset-2 hover:text-ink">View all presentations</Link>
       </div>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {recent.map((p) => <Card key={p.id} p={p} />)}
       </div>
 
       {last && (
-        <div className="mt-8 flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-6 py-5">
+        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-line bg-surface px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.12em] text-faint">Last session · {dayMonth(last.date)} · {last.minutes} min</p>
             <p className="mt-1 text-[15px] font-medium">{last.title === "Q4 Business Review" ? "Investor rehearsal" : last.title}</p>
             <p className="mt-0.5 truncate text-xs text-muted">{last.actionItems.length} action item{last.actionItems.length === 1 ? "" : "s"}{last.actionItems[0] ? `, including “${last.actionItems[1] ?? last.actionItems[0]}”` : ""}</p>
           </div>
-          <Link to={`/sessions/${last.id}`}><Button>View summary</Button></Link>
+          <Link to={`/sessions/${last.id}`} className="shrink-0"><Button>View summary</Button></Link>
         </div>
       )}
     </>
@@ -132,18 +132,18 @@ export function Presentations() {
   return (
     <>
       <PageTitle action={<NewButton />}>Presentations</PageTitle>
-      <div className="mt-5 flex items-center justify-between gap-4">
+      <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <p className="text-xs text-muted">All presentations · {presentations.length}</p>
-        <label className="relative">
+        <label className="relative w-full sm:w-60">
           <span className="sr-only">Search presentations</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search presentations" className="h-9 w-60 rounded-lg border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-faint focus:border-accent/60 focus:outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search presentations" className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-faint focus:border-accent/60 focus:outline-none" />
         </label>
       </div>
       {list.length === 0 ? (
         <p className="mt-16 text-center text-sm text-muted">No presentations match “{q}”.</p>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((p) => <Card key={p.id} p={p} />)}</div>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{list.map((p) => <Card key={p.id} p={p} />)}</div>
       )}
     </>
   );
@@ -158,10 +158,10 @@ export function Sessions() {
     <>
       <PageTitle
         action={
-          <label className="relative">
+          <label className="relative w-full sm:w-60">
             <span className="sr-only">Search sessions</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sessions" className="h-9 w-60 rounded-lg border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-faint focus:border-accent/60 focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sessions" className="h-9 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-faint focus:border-accent/60 focus:outline-none" />
           </label>
         }
       >
@@ -173,23 +173,23 @@ export function Sessions() {
             <tr className="text-[11px] uppercase tracking-[0.1em] text-faint">
               <th className="px-5 py-3 font-medium">Presentation</th>
               <th className="px-3 py-3 font-medium">Date</th>
-              <th className="px-3 py-3 font-medium">Duration</th>
-              <th className="px-3 py-3 font-medium">Slides shown</th>
-              <th className="px-3 py-3 font-medium">Summary</th>
+              <th className="hidden px-3 py-3 font-medium sm:table-cell">Duration</th>
+              <th className="hidden px-3 py-3 font-medium md:table-cell">Slides shown</th>
+              <th className="hidden px-3 py-3 font-medium sm:table-cell">Summary</th>
               <th className="w-8" />
             </tr>
           </thead>
           <tbody>
             {list.map((s) => (
               <tr key={s.id} onClick={() => navigate(`/sessions/${s.id}`)} className="cursor-pointer border-t border-line transition-colors hover:bg-surface-2/60">
-                <td className="px-5 py-4">
+                <td className="px-4 py-4 sm:px-5">
                   <Link to={`/sessions/${s.id}`} className="font-medium hover:underline">{s.title}</Link>
                   <p className="text-xs text-muted">{s.category}</p>
                 </td>
                 <td className="px-3 py-4 text-muted">{shortDate(s.date)}</td>
-                <td className="px-3 py-4 text-muted">{s.minutes} min</td>
-                <td className="px-3 py-4 text-muted">{s.slidesShown}</td>
-                <td className="px-3 py-4"><span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-ok" />Ready</span></td>
+                <td className="hidden px-3 py-4 text-muted sm:table-cell">{s.minutes} min</td>
+                <td className="hidden px-3 py-4 text-muted md:table-cell">{s.slidesShown}</td>
+                <td className="hidden px-3 py-4 sm:table-cell"><span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-ok" />Ready</span></td>
                 <td className="pr-4 text-muted"><ArrowRight className="size-3.5" aria-hidden /></td>
               </tr>
             ))}

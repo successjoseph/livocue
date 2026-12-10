@@ -29,7 +29,7 @@ export function SessionSummary() {
       <p className="mt-3 text-[11px] uppercase tracking-[0.12em] text-faint">Last session · {s.title}</p>
       <h1 className="mt-1 text-[28px] font-semibold tracking-tight">Session summary</h1>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {stats.map((x) => (

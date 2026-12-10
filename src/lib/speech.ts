@@ -1,3 +1,4 @@
+import { CONFIG } from "./config";
 /**
  * Thin wrapper over the browser's built-in speech recognition (Chrome, Edge, Safari).
  * Keeping it behind this one small interface means a server-side streaming engine can
@@ -62,7 +63,7 @@ export function speechSupport() {
 }
 
 /** If no result or speech event arrives for this long while running, restart quietly. */
-const STALL_MS = 60_000; // pauses in a talk are normal, so only a long silence counts as a stall
+const STALL_MS = CONFIG.speech.stallMs; // pauses in a talk are normal, so only a long silence counts as a stall
 
 export class SpeechSession {
   private rec: Recognition | null = null;

@@ -10,6 +10,62 @@
  */
 declare const process: { env: Record<string, string | undefined> };
 
+// ---------------------------------------------------------------------------------------------
+// Rate limits (AIL-04, FR-067). The same block is in api/ai.ts and api/transcribe.ts, because the
+// functions are deployed separately: change both. Counts live in a warm instance's memory, so they guard
+// against a runaway client or script rather than being an exact quota. Keep in step with src/lib/config.ts.
+
+interface Limit {
+  /** Requests allowed in the window. */
+  max: number;
+  windowMs: number;
+}
+
+const LIMITS = {
+  /** Preparing a deck is the costly call. Twenty decks an hour is far beyond normal use. */
+  prepare: { max: 20, windowMs: 60 * 60_000 },
+  /** Live disambiguation. The app caps itself at 40 a session and one every 15 seconds. */
+  match: { max: 120, windowMs: 60 * 60_000 },
+  summarize: { max: 30, windowMs: 60 * 60_000 },
+  /** Also used to write a speech for the teleprompter. */
+  speech: { max: 20, windowMs: 60 * 60_000 },
+  /** Cloud speech sends a short clip after each pause: about one clip every 2 to 4 seconds of talk. */
+  transcribe: { max: 1800, windowMs: 60 * 60_000 },
+  /** Transcribe without a sign-in (demo, Speech lab): much lower. */
+  transcribeAnonymous: { max: 200, windowMs: 60 * 60_000 },
+} satisfies Record<string, Limit>;
+
+const hits = new Map<string, number[]>();
+
+interface Verdict {
+  ok: boolean;
+  /** Seconds until another request would be allowed. 0 when ok. */
+  retryAfter: number;
+  remaining: number;
+}
+
+/** Records one request for `key` under `limit` and says whether it is allowed. */
+function take(key: string, limit: Limit, now = Date.now()): Verdict {
+  const since = now - limit.windowMs;
+  const list = (hits.get(key) ?? []).filter((t) => t > since);
+  if (list.length >= limit.max) {
+    hits.set(key, list);
+    return { ok: false, retryAfter: Math.max(1, Math.ceil((list[0]! + limit.windowMs - now) / 1000)), remaining: 0 };
+  }
+  list.push(now);
+  hits.set(key, list);
+  // Keep memory bounded on a long-lived instance.
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => t > since)) hits.delete(k);
+  return { ok: true, retryAfter: 0, remaining: limit.max - list.length };
+}
+
+function tooMany(verdict: Verdict): Response {
+  return new Response(JSON.stringify({ error: "rate-limited", detail: `Too many requests. Try again in ${verdict.retryAfter} seconds.` }), {
+    status: 429,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": String(verdict.retryAfter) },
+  });
+}
+
 const MAX_BODY = 250_000;
 const LAYOUTS = ["title", "statement", "list", "section", "image", "quote", "scripture", "closing"] as const;
 
@@ -23,16 +79,19 @@ const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']|["']$/g
 const str = (v: unknown, max = 400): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const strList = (v: unknown, n: number, max = 120): string[] => (Array.isArray(v) ? v.map((x) => str(x, max)).filter(Boolean).slice(0, n) : []);
 
-async function signedIn(request: Request): Promise<boolean> {
+/** The signed-in user's id, or null. Checks the Firebase ID token with Google's lookup endpoint. */
+async function signedIn(request: Request): Promise<string | null> {
   const auth = request.headers.get("authorization");
   const apiKey = process.env.VITE_FIREBASE_API_KEY;
-  if (!auth?.startsWith("Bearer ") || !apiKey) return false;
+  if (!auth?.startsWith("Bearer ") || !apiKey) return null;
   const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken: auth.slice(7) }),
   });
-  return res.ok;
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => ({}))) as { users?: { localId?: string }[] };
+  return data.users?.[0]?.localId ?? null;
 }
 
 class UpstreamError extends Error {
@@ -250,11 +309,16 @@ async function summarize(body: Json): Promise<Response> {
 // ---------------------------------------------------------------------------------------------
 
 /** Exposed for tests only. */
-export const _internal = { prepare, match, summarize, repairQuotes };
+export const _internal = { prepare, match, summarize, repairQuotes, take, LIMITS };
 
 export async function POST(request: Request): Promise<Response> {
-  if (!(await signedIn(request))) return reply({ error: "unauthorized" }, 401);
+  const uid = await signedIn(request);
+  if (!uid) return reply({ error: "unauthorized" }, 401);
   const action = new URL(request.url).searchParams.get("action");
+  if (action === "prepare" || action === "match" || action === "summarize") {
+    const verdict = take(`${action}:${uid}`, LIMITS[action]);
+    if (!verdict.ok) return tooMany(verdict);
+  }
   const raw = await request.text();
   if (raw.length > MAX_BODY) return reply({ error: "too-large" }, 413);
   let body: Json;

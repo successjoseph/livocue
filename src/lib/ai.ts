@@ -1,3 +1,4 @@
+import { CONFIG } from "./config";
 import { auth } from "./firebase";
 
 /** Client for /api/ai. Needs a real signed-in account; the demo account never calls the AI. */
@@ -55,7 +56,7 @@ export const aiPrepare = (input: { title: string; presenter: string; files: stri
   call<{ category: string; slides: AiSlide[] }>("prepare", input, 90_000);
 
 export const aiMatch = (input: { recent: string; currentId: string; candidates: { id: string; label: string; summary: string }[] }) =>
-  call<{ slideId: string | null; confidence: number }>("match", input, 6_000);
+  call<{ slideId: string | null; confidence: number }>("match", input, CONFIG.liveAi.timeoutMs);
 
 export const aiSummarize = (input: { title: string; transcript: string }) =>
   call<{ summary: string; topics: string[]; actionItems: string[] }>("summarize", input, 20_000);

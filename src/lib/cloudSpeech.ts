@@ -1,3 +1,4 @@
+import { CONFIG } from "./config";
 import { auth } from "./firebase";
 import type { SpeechEvent, SpeechOptions } from "./speech";
 
@@ -11,7 +12,7 @@ const SPEECH_LEVEL = 0.012; // microphone level (0 to 1) above which we treat th
 const PAUSE_S = 0.7; // silence that ends a clip
 const MAX_CLIP_S = 12;
 const MIN_SPEECH_S = 0.4;
-const FAILS_BEFORE_GIVING_UP = 2;
+const FAILS_BEFORE_GIVING_UP = CONFIG.speech.cloudFailsBeforeFallback;
 
 function downsample(input: Float32Array, fromRate: number): Float32Array {
   if (fromRate === TARGET_RATE) return input;

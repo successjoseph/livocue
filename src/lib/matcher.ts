@@ -12,6 +12,7 @@
  *  - When two slides are close, or the score is middling, it answers "unclear" so the caller can
  *    ask the AI. It never guesses.
  */
+import { CONFIG } from "./config.ts";
 import { parseReferences, parseSlideReference, refMatches, refNear, type Ref } from "./scripture.ts";
 
 export interface MatchSlide {
@@ -39,13 +40,13 @@ const STOP = new Set(
   "a an and are as at be but by for from had has have he her his i if in into is it its me my of on or our she so that the their them then there these they this to was we were what when which who will with you your about after all also been can do does just like more not now one out over some than very would".split(" "),
 );
 
-const MIN_SCORE = 0.22;
-const STRONG_SCORE = 0.42;
-const BEAT_CURRENT_BY = 1.2;
-const COOLDOWN_MS = 4000;
-const WINDOW_MS = 45_000;
-const OFFSCRIPT_MS = 30_000;
-const QUOTE_OVERLAP = 0.6;
+const MIN_SCORE = CONFIG.matcher.minScore;
+const STRONG_SCORE = CONFIG.matcher.strongScore;
+const BEAT_CURRENT_BY = CONFIG.matcher.beatCurrentBy;
+const COOLDOWN_MS = CONFIG.matcher.cooldownMs;
+const WINDOW_MS = CONFIG.matcher.windowMs;
+const OFFSCRIPT_MS = CONFIG.matcher.offscriptMs;
+const QUOTE_OVERLAP = CONFIG.matcher.quoteOverlap;
 const CLOSING_WORDS = /\b(thank you|thanks (everyone|all|for)|any questions|in closing|to conclude|to close|that('s| is) all|let us pray|let's pray|god bless|amen)\b/i;
 
 /** Lowercase words without common endings, so "deliveries" and "delivery" meet. */
